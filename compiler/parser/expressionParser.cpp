@@ -164,6 +164,9 @@ namespace ionsl
 
         switch (token.kind)
         {
+            case TokenKind::LBrace:
+                return parseInitListExpr();
+
             case TokenKind::NumberLiteral:
             case TokenKind::StringLiteral:
             case TokenKind::KwTrue:
@@ -250,5 +253,25 @@ namespace ionsl
         expr->name = parseName();
         expr->span = SourceSpan::between(startSpan, previous().span);
         return expr;
+    }
+
+    InitListExpr* Parser::parseInitListExpr()
+    {
+        const Token open = advance();
+        auto* list = create<InitListExpr>();
+
+        while (!check(TokenKind::RBrace) && !atEnd())
+        {
+            list->elements.push_back(parseExpression());
+
+            if (!match(TokenKind::Comma))
+                break;
+        }
+
+        if (!expect(TokenKind::RBrace))
+            return nullptr;
+
+        list->span = SourceSpan::between(open.span, previous().span);
+        return list;
     }
 }

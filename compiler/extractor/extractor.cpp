@@ -15,7 +15,7 @@ namespace ionsl
 
     Module Extractor::extract()
     {
-        Module newModule{m_compiler};
+        Module newModule{m_compiler, m_module.name(), m_module.path()};
 
         for (auto* decl : m_module.declarations())
         {

@@ -24,10 +24,21 @@ namespace ionsl
                     return parseEnumDecl();
                 case TokenKind::KwAttribute:
                     return parseAttributeDecl();
+                case TokenKind::KwImport:
+                    return parseImportDecl();
                 default:
                 {
-                    advance();
-                    m_ast.diagnostics().error(previous().span, "cannot use {}", tokenKindDisplayName(previous().kind));
+                    m_module.diagnostics().error(peek().span, "Unexpected {}", tokenKindDisplayName(peek().kind));
+
+                    // TODO improve
+                    while (!atEnd())
+                    {
+                        advance();
+
+                        if (previous().kind == TokenKind::Semicolon || previous().kind == TokenKind::RBrace)
+                            break;
+                    }
+
                     return create<ErrorDecl>();
                 }
             }
@@ -35,9 +46,29 @@ namespace ionsl
         catch (const ParseError& e)
         {
             // TODO sync
-            m_ast.diagnostics().add(e.diagnostic);
+            m_module.diagnostics().add(e.diagnostic);
             return create<ErrorDecl>();
         }
+    }
+
+    ImportDecl* Parser::parseImportDecl()
+    {
+        auto* decl = createDecl<ImportDecl>();
+        const SourceSpan start = peek().span;
+
+        expect(TokenKind::KwImport);
+
+        do
+        {
+            const auto part = consume(TokenKind::Identifier).text;
+            decl->pathParts.push_back(m_symbolTable.intern(part));
+        }
+        while (check(TokenKind::Dot));
+
+        expect(TokenKind::Semicolon);
+
+        decl->span = SourceSpan::between(start, previous().span);
+        return decl;
     }
 
     FunctionDecl* Parser::parseFunctionDecl()

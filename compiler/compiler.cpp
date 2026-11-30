@@ -8,6 +8,7 @@
 #include "parser/parser.h"
 #include "reflection/reflector.h"
 #include "sema/globalScope.h"
+#include "sema/importResolver.h"
 #include "sema/semanticAnalyzer.h"
 
 namespace ionsl
@@ -36,18 +37,44 @@ namespace ionsl
             // TODO print error
             return;
         }
-        m_stdlib = parse(*stdLibSource);
+
+        ParseDescription desc
+        {
+            "standard library",
+            *stdLibSource
+        };
+
+        m_stdlib = parse(desc);
     }
 
-    Module Compiler::parse(const std::string &source)
+    Module Compiler::parse(const ParseDescription& desc)
     {
-        auto tokens = Lexer::tokenize(source);
-        return Parser::parse(tokens, *this);
+        auto tokens = Lexer::tokenize(desc.source);
+        return Parser::parse(tokens, *this, desc.name, desc.path);
     }
 
     Module Compiler::link(const LinkDescription &desc)
     {
-        Module module{*this};
+        if (desc.modules.empty())
+            return {}; // TODO error
+
+        Module module{*this, desc.modules.at(0)->name(), desc.modules.at(0)->path()};
+
+        ImportResolver importResolver{*this};
+
+        for(Module* m : desc.modules)
+        {
+            for (auto& import : importResolver.resolve(*m))
+            {
+                import.clone(module);
+                for (const auto& diag : import.diagnostics().logs())
+                    module.diagnostics().add(diag);
+            }
+        }
+
+        if (!module.diagnostics().logs().empty())
+            return module;
+
 
         for(const Module* m : desc.modules)
             m->clone(module);

@@ -38,6 +38,18 @@ namespace ionsl
         return newExpr;
     }
 
+    InitListExpr * InitListExpr::clone(Arena &arena) const
+    {
+        auto* newExpr = arena.create<InitListExpr>();
+        newExpr->span = span;
+
+        for (const auto* element : elements)
+        {
+            newExpr->elements.push_back(element->clone(arena));
+        }
+        return newExpr;
+    }
+
     CallExpr* CallExpr::clone(Arena &arena) const
     {
         auto* newExpr = arena.create<CallExpr>();

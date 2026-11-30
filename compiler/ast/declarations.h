@@ -37,6 +37,14 @@ public:
     ValueDecl* clone(Arena &arena) const override;
 };
 
+class ImportDecl  final : public Declaration
+{
+public:
+    std::vector<SymbolId> pathParts;
+
+    ImportDecl* clone(Arena &arena) const override;
+};
+
 class FunctionDecl final : public Declaration
 {
 public:

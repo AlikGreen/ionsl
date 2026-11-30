@@ -1,21 +1,22 @@
 #include "parser.h"
 
 #include <format>
+#include <utility>
 
 #include "../compiler.h"
 
 namespace ionsl
 {
-    Parser::Parser(const std::span<Token> tokens, Compiler& compiler)
-        : m_tokens(tokens), m_ast(compiler), m_symbolTable(compiler.m_symbolTable), m_scopeTable(compiler.m_scopeTable), m_declAllocator(compiler.m_declAllocator)
+    Parser::Parser(const std::span<Token> tokens, Compiler& compiler, std::string name, std::filesystem::path path)
+        : m_tokens(tokens), m_module(compiler, std::move(name), std::move(path)), m_symbolTable(compiler.m_symbolTable), m_scopeTable(compiler.m_scopeTable), m_declAllocator(compiler.m_declAllocator)
     {
         m_currentScope = ScopeId::None;
-        m_pendingAttributes = m_ast.arena().create<Attributes>();
+        m_pendingAttributes = m_module.arena().create<Attributes>();
     }
 
-    Module Parser::parse(const std::span<Token> tokens, Compiler& compiler)
+    Module Parser::parse(const std::span<Token> tokens, Compiler& compiler, const std::string &name, const std::filesystem::path &path)
     {
-        Parser parser{tokens, compiler};
+        Parser parser{tokens, compiler, name, path};
         return parser.parse();
     }
 
@@ -23,10 +24,10 @@ namespace ionsl
     {
         while(!atEnd())
         {
-            m_ast.declarations().push_back(parseDeclaration());
+            m_module.declarations().push_back(parseDeclaration());
         }
 
-        return std::move(m_ast); // maybe should clone?
+        return std::move(m_module); // maybe should clone?
     }
 
     QualifiedName Parser::parseName()
@@ -156,14 +157,14 @@ namespace ionsl
     {
         return {
             m_pos,
-            m_ast.diagnostics().logs().size()
+            m_module.diagnostics().logs().size()
         };
     }
 
     void Parser::restoreState(const ParserState &state)
     {
         m_pos = state.m_tokenIndex;
-        m_ast.diagnostics().logs().resize(state.m_diagnosticCount);
+        m_module.diagnostics().logs().resize(state.m_diagnosticCount);
     }
 
     bool Parser::atEnd() const

@@ -55,6 +55,14 @@ public:
     IdentifierExpr* clone(Arena &arena) const override;
 };
 
+class InitListExpr final : public Expression
+{
+public:
+    std::vector<Expression*> elements;
+
+    InitListExpr* clone(Arena &arena) const override;
+};
+
 class CallExpr final : public Expression
 {
 public:

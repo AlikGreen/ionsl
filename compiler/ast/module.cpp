@@ -9,9 +9,15 @@
 
 namespace ionsl
 {
+    Module::Module(Compiler& compiler, std::string name, std::filesystem::path path)
+        : m_name(name), m_path(path), m_arena(std::make_unique<Arena>()), m_compiler(&compiler)
+    {
+
+    }
+
     Module Module::clone() const
     {
-        Module newModule{*m_compiler};
+        Module newModule{*m_compiler, m_name, m_path};
         clone(newModule);
         return newModule;
     }
@@ -20,12 +26,6 @@ namespace ionsl
     {
         for(const auto* decl : m_declarations)
             newModule.m_declarations.push_back(decl->clone(*newModule.m_arena));
-    }
-
-    Module::Module(Compiler& compiler)
-        : m_arena(std::make_unique<Arena>()), m_compiler(&compiler)
-    {
-
     }
 
     std::optional<DeclId> Module::findEntryPoint(const std::string &name) const
@@ -44,14 +44,14 @@ namespace ionsl
     {
         // FIXME PLEASE
         auto tokens = Lexer::tokenize(name);
-        Parser parser{tokens, *m_compiler};
+        Parser parser{tokens, *m_compiler, "", ""};
         auto type = parser.parseType();
 
         DeclTable declTable{};
 
         GlobalScope globalScope{*this};
 
-        Module m{*m_compiler};
+        Module m{*m_compiler, "", ""};
         DeclAllocator d{};
         SemanticAnalyzer analyzer{m, m_compiler->m_symbolTable, m_compiler->m_typeSystem, m_compiler->m_scopeTable, d};
         return analyzer.resolveType(*type, SemaContext{});

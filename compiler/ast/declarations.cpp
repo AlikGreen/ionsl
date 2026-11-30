@@ -26,6 +26,19 @@ namespace ionsl
         return decl;
     }
 
+    ImportDecl * ImportDecl::clone(Arena &arena) const
+    {
+        auto* decl = arena.create<ImportDecl>();
+        decl->span = span;
+        decl->id = id;
+        decl->attributes = attributes->clone(arena);
+        decl->name = name;
+
+        decl->pathParts = pathParts;
+
+        return decl;
+    }
+
     FunctionDecl* FunctionDecl::clone(Arena &arena) const
     {
         auto* decl = arena.create<FunctionDecl>();

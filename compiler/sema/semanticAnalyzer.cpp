@@ -651,7 +651,9 @@ namespace ionsl
 
     void SemanticAnalyzer::checkDeclarationSignature(Declaration &declaration, const SemaContext &ctx)
     {
-        // TODO assert decl is not Error
+        if (declaration.is<ErrorDecl>())
+            throw std::runtime_error("Error decl not allowed."); // TODO better error
+
         for (const auto attrib : declaration.attributes->attributes)
         {
             checkAttribute(*attrib, ctx);

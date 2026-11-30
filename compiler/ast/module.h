@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <filesystem>
 
 #include "decl.h"
 #include "type.h"
@@ -19,7 +20,7 @@ class Module
 {
 public:
     Module() = default;
-    explicit Module(Compiler& compiler);
+    explicit Module(Compiler& compiler, std::string name, std::filesystem::path path);
 
     [[nodiscard]] Module clone() const;
     void clone(Module& newModule) const;
@@ -38,11 +39,16 @@ public:
 
     [[nodiscard]] Arena& arena() const { return *m_arena; }
 
+    [[nodiscard]] std::string name() const { return m_name; }
+    [[nodiscard]] std::filesystem::path path() const { return m_path; }
+
     [[nodiscard]] std::optional<DeclId> findEntryPoint(const std::string &name) const;
 
     // WARNING this is a very bad function and should not be run often
     [[nodiscard]] std::optional<TypeId> findType(const std::string &name) const; // FIXME
 private:
+    std::string m_name;
+    std::filesystem::path m_path;
     std::unique_ptr<Arena> m_arena;
     DiagnosticSink m_diagnostics;
 

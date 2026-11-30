@@ -11,6 +11,13 @@
 
 namespace ionsl
 {
+struct ParseDescription
+{
+    std::string name;
+    std::string source;
+    std::filesystem::path path{};
+};
+
 struct LinkDescription
 {
     std::vector<Module*> modules;
@@ -22,7 +29,7 @@ class Compiler
 public:
     Compiler();
 
-    Module parse(const std::string &source);
+    Module parse(const ParseDescription& desc);
     Module link(const LinkDescription& desc);
     Module extract(const Module& module, const std::vector<DeclId> &entryPoints = {});
     refl::ReflectionData reflect(const Module& module);
@@ -43,6 +50,7 @@ private:
     friend class Module;
     friend class Parser;
     friend class Extractor;
+    friend class ImportResolver;
 
     SymbolTable m_symbolTable;
     TypeTable m_typeTable;

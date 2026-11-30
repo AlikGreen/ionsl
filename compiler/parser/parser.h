@@ -27,8 +27,8 @@ public:
 class Parser
 {
 public:
-    explicit Parser(std::span<Token> tokens, Compiler& compiler);
-    static Module parse(std::span<Token> tokens, Compiler& compiler);
+    explicit Parser(std::span<Token> tokens, Compiler& compiler, std::string name, std::filesystem::path path);
+    static Module parse(std::span<Token> tokens, Compiler& compiler, const std::string &name, const std::filesystem::path &path);
 
     Module parse();
 private:
@@ -36,7 +36,7 @@ private:
 
     std::span<Token> m_tokens{};
     uint32_t m_pos{};
-    Module m_ast; // 10Mb
+    Module m_module; // 10Mb
 
     SymbolTable& m_symbolTable;
     ScopeTable& m_scopeTable;
@@ -45,43 +45,45 @@ private:
     ScopeId m_currentScope{};
     Attributes* m_pendingAttributes;
 
-    Declaration* parseDeclaration();
-    FunctionDecl* parseFunctionDecl();
-    StructDecl* parseStructDecl();
+    Declaration*   parseDeclaration();
+    ImportDecl*    parseImportDecl();
+    FunctionDecl*  parseFunctionDecl();
+    StructDecl*    parseStructDecl();
     InterfaceDecl* parseInterfaceDecl();
-    ValueDecl* parseVarDecl();
-    ValueDecl* parseValueDecl();
-    AliasDecl* parseAliasDecl();
-    EnumDecl* parseEnumDecl();
+    ValueDecl*     parseVarDecl();
+    ValueDecl*     parseValueDecl();
+    AliasDecl*     parseAliasDecl();
+    EnumDecl*      parseEnumDecl();
     AttributeDecl* parseAttributeDecl();
 
     GenericParam* parseGenericParam();
     std::vector<GenericParam*> parseGenericParams();
 
-    Statement* parseStatement();
-    BlockStmt* parseBlockStmt();
-    WhileStmt* parseWhileStmt();
-    ForStmt* parseForStmt();
-    IfStmt* parseIfStmt();
-    ReturnStmt* parseReturnStmt();
-    BreakStmt* parseBreakStmt();
+    Statement*    parseStatement();
+    BlockStmt*    parseBlockStmt();
+    WhileStmt*    parseWhileStmt();
+    ForStmt*      parseForStmt();
+    IfStmt*       parseIfStmt();
+    ReturnStmt*   parseReturnStmt();
+    BreakStmt*    parseBreakStmt();
     ContinueStmt* parseContinueStmt();
-    DeclStmt* parseDeclStmt();
-    ExprStmt* parseExprStmt();
+    DeclStmt*     parseDeclStmt();
+    ExprStmt*     parseExprStmt();
 
     Expression* parseExpression(uint32_t minBindingPower = 0, const std::unordered_set<TokenKind>& stopTokens = {});
     Expression* parseInfixExpr(Expression* left, TokenKind opKind);
     Expression* parsePrefixExpr();
     Expression* makeUnaryPrefixExpr(const Token &operatorToken, Expression *operand);
 
-    LiteralExpr* parseLiteralExpr();
+    LiteralExpr*    parseLiteralExpr();
     IdentifierExpr* parseIdentifierExpr();
+    InitListExpr*   parseInitListExpr();
 
-    TypeSyntax* parseType();
+    TypeSyntax*      parseType();
     NamedTypeSyntax* parseNamedType(QualifiedName name, const SourceSpan &start);
     ArrayTypeSyntax* parseArrayType(TypeSyntax* elementType, const SourceSpan &start);
 
-    TypeArgument* parseGenericArg();
+    TypeArgument*              parseGenericArg();
     std::vector<TypeArgument*> parseGenericArgs();
 
     NamedTypeSyntax* createVoidType(const SourceSpan &span);
@@ -91,8 +93,8 @@ private:
     QualifiedName parseName();
     ConstantValue parseLiteral();
 
-    void parseAttributes();
-    Attributes* takeAttributes();
+    void          parseAttributes();
+    Attributes*   takeAttributes();
     AttributeArg* parseAttribArg();
 
     static std::optional<std::pair<uint32_t, uint32_t>> getBindingPower(TokenKind kind);
@@ -101,14 +103,14 @@ private:
     requires std::is_constructible_v<T, Args...>
     T* create(Args&&... args)
     {
-        return m_ast.arena().create<T>(std::forward<Args>(args)...);
+        return m_module.arena().create<T>(std::forward<Args>(args)...);
     }
 
     template<typename T, typename... Args>
     requires std::is_constructible_v<T, Args...> && std::is_base_of_v<Declaration ,T>
     T* createDecl(Args&&... args)
     {
-        T* decl = m_ast.arena().create<T>(std::forward<Args>(args)...);
+        T* decl = m_module.arena().create<T>(std::forward<Args>(args)...);
         static_cast<Declaration*>(decl)->id = m_declAllocator.allocate();
         static_cast<Declaration*>(decl)->attributes = takeAttributes();
         return decl;
