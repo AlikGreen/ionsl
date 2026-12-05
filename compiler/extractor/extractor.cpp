@@ -17,12 +17,12 @@ namespace ionsl
     {
         Module newModule{m_compiler, m_module.name(), m_module.path()};
 
-        for (auto* decl : m_module.declarations())
+        for (auto* decl : m_module.allDeclarations())
         {
             m_topLevelDecls.emplace(decl->id);
         }
 
-        for (auto* decl : m_module.declarations())
+        for (auto* decl : m_module.allDeclarations())
         {
             if (auto* funcDecl = decl->as<FunctionDecl>())
             {
@@ -36,6 +36,7 @@ namespace ionsl
                     }
             }
         }
+
 
         return newModule;
     }

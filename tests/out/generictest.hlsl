@@ -1,10 +1,10 @@
-ConstantBuffer<CameraParams> camera : register(b0, space0);
-
 struct CameraParams
 {
    float4x4 viewProj;
    float bias;
 };
+
+ConstantBuffer<CameraParams> camera : register(b0, space0);
 
 StructuredBuffer<float3> positions : register(t1, space0);
 

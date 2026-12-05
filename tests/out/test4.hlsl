@@ -1,18 +1,10 @@
-ConstantBuffer<MaterialProperties> material : register(b0, space0);
-
 struct MaterialProperties
 {
    float roughness;// = 0.5
    float3 baseColor;// = float3(0.8, 0.8, 0.8)
 };
 
-ConstantBuffer<LightRig> rig : register(b1, space0);
-
-struct LightRig
-{
-   uint count;
-   PointLight[4] lights;
-};
+ConstantBuffer<MaterialProperties> material : register(b0, space0);
 
 struct PointLight
 {
@@ -30,6 +22,14 @@ struct PointLight
    }
 
 };
+
+struct LightRig
+{
+   uint count;
+   PointLight[4] lights;
+};
+
+ConstantBuffer<LightRig> rig : register(b1, space0);
 
 struct VertexOutput
 {

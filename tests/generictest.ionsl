@@ -10,13 +10,13 @@ struct VertexOutput
     color                    : vec4f,
 }
 
-fn applyBias<T>(value : T, bias : T) -> T
+fn applyBias::<T>(value : T, bias : T) -> T
 {
     return value + bias;
 }
 
 [[shader("vertex")]]
-fn vertexMain<T>(
+fn vertexMain::<T>(
     [[sv_vertexid]] vertexId : u32,
     [[constant]] camera : CameraParams,
     [[storage]] positions : vec3f[],

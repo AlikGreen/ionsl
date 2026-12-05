@@ -1,9 +1,9 @@
-ConstantBuffer<CameraData> camera : register(b0, space0);
-
 struct CameraData
 {
    float4x4 viewProj;
 };
+
+ConstantBuffer<CameraData> camera : register(b0, space0);
 
 struct VertexOutput
 {

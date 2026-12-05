@@ -79,15 +79,15 @@ namespace ionsl
         decl->name = m_symbolTable.intern(advance().text);
         m_scopeTable.registerDecl(m_currentScope, decl->name, decl->id);
 
+        ScopeId outerScope = m_currentScope;
+        decl->scope = m_currentScope = m_scopeTable.create(m_currentScope);
+
         if(check(TokenKind::ColonColonLAngle))
         {
             decl->genericParams = parseGenericParams();
         }
 
         expect(TokenKind::LParen);
-
-        ScopeId outerScope = m_currentScope;
-        decl->scope = m_currentScope = m_scopeTable.create(m_currentScope);
 
         if(!check(TokenKind::RParen))
         {

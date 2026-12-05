@@ -1,4 +1,9 @@
-ConstantBuffer<SceneGlobals> scene : register(b0, space0);
+enum TonemapMode
+{
+   Linear = 0,
+   Reinhard = 1,
+   ACES = 2,
+}
 
 struct SceneGlobals
 {
@@ -7,14 +12,14 @@ struct SceneGlobals
    TonemapMode tonemap;
 };
 
-enum TonemapMode
-{
-   Linear = 0,
-   Reinhard = 1,
-   ACES = 2,
-}
+ConstantBuffer<SceneGlobals> scene : register(b0, space0);
 
-ConstantBuffer<SurfaceMaterial> material : register(b1, space0);
+enum SurfaceFlags
+{
+   None = 0,
+   ReceivesShadow = 1,
+   HasAO = 2,
+}
 
 struct SurfaceMaterial
 {
@@ -24,14 +29,7 @@ struct SurfaceMaterial
    SurfaceFlags flags;// = SurfaceFlags::ReceivesShadow
 };
 
-enum SurfaceFlags
-{
-   None = 0,
-   ReceivesShadow = 1,
-   HasAO = 2,
-}
-
-StructuredBuffer<LightData> lights : register(t2, space0);
+ConstantBuffer<SurfaceMaterial> material : register(b1, space0);
 
 struct LightData
 {
@@ -39,6 +37,8 @@ struct LightData
    float3 intensity;
    float radius;
 };
+
+StructuredBuffer<LightData> lights : register(t2, space0);
 
 struct VertexOutput
 {

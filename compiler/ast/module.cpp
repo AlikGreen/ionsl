@@ -28,12 +28,21 @@ namespace ionsl
             newModule.m_declarations.push_back(decl->clone(*newModule.m_arena));
     }
 
+    std::vector<Declaration *> Module::allDeclarations() const
+    {
+        std::vector<Declaration*> out;
+        out.reserve(m_declarations.size() + m_functionInstances.size());
+        out.insert(out.end(), m_declarations.begin(), m_declarations.end());
+        out.insert(out.end(), m_functionInstances.begin(), m_functionInstances.end());
+        return out;
+    }
+
     std::optional<DeclId> Module::findEntryPoint(const std::string &name) const
     {
         const auto symbolId = m_compiler->m_symbolTable.find(name);
         if(!symbolId) return std::nullopt;
 
-        for(const auto* decl : m_declarations)
+        for(const auto* decl : allDeclarations())
             if(decl->name == *symbolId && decl->attributes->find("shader", m_compiler->m_symbolTable) && decl->is<FunctionDecl>())
                 return decl->id;
 

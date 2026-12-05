@@ -41,6 +41,8 @@ public:
     [[nodiscard]] const std::vector<FunctionDecl*>& functionInstances() const { return m_functionInstances; }
     std::vector<FunctionDecl*>& functionInstances() { return m_functionInstances; }
 
+    std::vector<Declaration*> allDeclarations() const;
+
     [[nodiscard]] Arena& arena() const { return *m_arena; }
 
     [[nodiscard]] std::string name() const { return m_name; }

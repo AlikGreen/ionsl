@@ -1,12 +1,3 @@
-ConstantBuffer<PipelineConfig> config : register(b0, space0);
-
-struct PipelineConfig
-{
-   ShadingModel shading;// = ShadingModel::Lit
-   CullMode cull;// = CullMode::Back
-   ChannelMask mask;// = ChannelMask::All
-};
-
 enum ShadingModel
 {
    Unlit = 0,
@@ -31,6 +22,15 @@ enum ChannelMask
    RGB = 7,
    All = 15,
 }
+
+struct PipelineConfig
+{
+   ShadingModel shading;// = ShadingModel::Lit
+   CullMode cull;// = CullMode::Back
+   ChannelMask mask;// = ChannelMask::All
+};
+
+ConstantBuffer<PipelineConfig> config : register(b0, space0);
 
 struct VertexOutput
 {

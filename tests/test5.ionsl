@@ -65,7 +65,7 @@ struct SimpleSpecularBRDF : IBRDF
     }
 }
 
-fn evaluateLighting<B : IBRDF>(
+fn evaluateLighting::<B : IBRDF>(
     brdf : B,
     normal : vec3f,
     viewDir : vec3f,

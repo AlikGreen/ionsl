@@ -912,6 +912,10 @@ namespace ionsl
     TypeId SemanticAnalyzer::resolveNamedType(NamedTypeSyntax &syntax, const SemaContext& ctx)
     {
         auto candidates = find(syntax.name, ctx);
+        if (candidates.empty())
+        {
+            find(syntax.name, ctx);
+        }
 
         for(const DeclId id : candidates)
         {
@@ -1047,14 +1051,10 @@ namespace ionsl
         if (const auto it = m_funcInstCache.find(key); it != m_funcInstCache.end())
             return it->second;
 
-        const ScopeId outerScope = m_scopeTable.getScope(genericFunction.scope).parent;
-        const ScopeId instScope = m_scopeTable.create(outerScope);
-
         FunctionDecl* concreteFunc = genericFunction.clone(m_module.arena());
         concreteFunc->id = m_declAllocator.allocate();
         concreteFunc->name = newName;
         concreteFunc->genericParams.clear();
-        concreteFunc->scope = instScope;
 
         m_funcInstCache.emplace(key, concreteFunc);
         m_module.functionInstances().push_back(concreteFunc);

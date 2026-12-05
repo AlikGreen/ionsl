@@ -57,9 +57,7 @@ namespace
     {
         for (const auto& diag : diags)
         {
-            std::cout << "  " << (diag.severity == ionsl::Severity::Error ? "error" : "warning")
-                      << " at " << diag.sourceSpan.startLoc.line << ":" << diag.sourceSpan.startLoc.column
-                      << ": " << diag.message << '\n';
+            std::cout << diag.formatMessage() << '\n';
         }
     }
 
@@ -136,7 +134,13 @@ namespace
         }
 
         // parse
-        auto module = compiler.parse(*source);
+
+        ionsl::ParseDescription parseDesc{};
+        parseDesc.name = test.file;
+        parseDesc.path = test.file;
+        parseDesc.source = *source;
+
+        auto module = compiler.parse(parseDesc);
         result.timings.parse = sw.lap();
         printDiagnostics(module.diagnostics().logs());
         if (hasErrors(module.diagnostics().logs()))

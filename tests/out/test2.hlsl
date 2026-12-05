@@ -1,5 +1,3 @@
-ConstantBuffer<ComputeParams> params : register(b0, space0);
-
 struct ComputeParams
 {
    uint count;
@@ -7,8 +5,11 @@ struct ComputeParams
    float threshold;
 };
 
+ConstantBuffer<ComputeParams> params : register(b0, space0);
+
 RWStructuredBuffer<uint> outputBuffer : register(u1, space0);
 
+[numthreads(64, 1, 1)]
 void computeMain(uint3 id : SV_DispatchThreadID)
 {
    if(id.x >= params.count)
