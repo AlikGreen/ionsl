@@ -41,7 +41,8 @@ namespace ionsl
         ParseDescription desc
         {
             "standard library",
-            *stdLibSource
+            *stdLibSource,
+            "stdlib.ionsl"
         };
 
         m_stdlib = parse(desc);
@@ -49,7 +50,7 @@ namespace ionsl
 
     Module Compiler::parse(const ParseDescription& desc)
     {
-        auto tokens = Lexer::tokenize(desc.source);
+        auto tokens = Lexer::tokenize(desc.source, desc.path);
         return Parser::parse(tokens, *this, desc.name, desc.path);
     }
 

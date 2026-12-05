@@ -79,15 +79,15 @@ namespace ionsl
         decl->name = m_symbolTable.intern(advance().text);
         m_scopeTable.registerDecl(m_currentScope, decl->name, decl->id);
 
-        if(check(TokenKind::LAngle))
+        if(check(TokenKind::ColonColonLAngle))
         {
             decl->genericParams = parseGenericParams();
         }
 
         expect(TokenKind::LParen);
 
-        m_currentScope = m_scopeTable.create(m_currentScope);
-        decl->paramsScope = m_currentScope;
+        ScopeId outerScope = m_currentScope;
+        decl->scope = m_currentScope = m_scopeTable.create(m_currentScope);
 
         if(!check(TokenKind::RParen))
         {
@@ -100,10 +100,14 @@ namespace ionsl
 
         expect(TokenKind::RParen);
 
+        m_currentScope = outerScope;
+
         if(match(TokenKind::Arrow))
             decl->returnType = parseType();
         else
             decl->returnType = createVoidType(start);
+
+        m_currentScope = decl->scope;
 
         if(check(TokenKind::LBrace))
             decl->body = parseBlockStmt();
@@ -126,8 +130,15 @@ namespace ionsl
         m_scopeTable.registerDecl(m_currentScope, decl->name, decl->id);
 
         ScopeId outerScope = m_currentScope;
-        m_currentScope = m_scopeTable.create(m_currentScope);
+        m_currentScope = decl->scope = m_scopeTable.create(m_currentScope);
 
+        // Generic parameters
+        if (check(TokenKind::ColonColonLAngle))
+        {
+            decl->genericParams = parseGenericParams();
+        }
+
+        // Interfaces
         if(match(TokenKind::Colon))
         {
             decl->interfaces.push_back(parseType());
@@ -143,6 +154,7 @@ namespace ionsl
 
         while(!match(TokenKind::RBrace))
         {
+            parseAttributes();
             if(check(TokenKind::KwFunction))
             {
                 auto* funcDecl = parseFunctionDecl();
@@ -219,13 +231,15 @@ namespace ionsl
         const SourceSpan start = peek().span;
         expect(TokenKind::KwType);
         auto* decl = createDecl<AliasDecl>();
-
-        decl->name = m_symbolTable.intern(advance().text);
-        decl->scope = m_currentScope;
         m_scopeTable.registerDecl(m_currentScope, decl->name, decl->id);
 
+        const ScopeId outerScope = m_currentScope;
 
-        if(check(TokenKind::LAngle))
+        decl->name = m_symbolTable.intern(advance().text);
+        m_currentScope = decl->scope = m_scopeTable.create(outerScope);
+
+
+        if(check(TokenKind::ColonColonLAngle))
         {
             decl->genericParams = parseGenericParams();
         }
@@ -237,6 +251,7 @@ namespace ionsl
         expect(TokenKind::Semicolon);
 
         decl->span = SourceSpan::between(start, previous().span);
+        m_currentScope = outerScope;
 
         return decl;
     }
@@ -335,7 +350,7 @@ namespace ionsl
 
     std::vector<GenericParam*> Parser::parseGenericParams()
     {
-        expect(TokenKind::LAngle);
+        expect(TokenKind::ColonColonLAngle);
 
         std::vector<GenericParam*> params;
 

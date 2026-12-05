@@ -10,13 +10,14 @@ namespace ionsl
 class Lexer
 {
 public:
-    explicit Lexer(std::string_view source);
+    explicit Lexer(std::string_view source, const std::filesystem::path &path);
     std::vector<Token> tokenize();
 
-    static std::vector<Token> tokenize(std::string_view source);
+    static std::vector<Token> tokenize(std::string_view source, std::filesystem::path path);
 private:
     std::string_view m_source;
     SourceLocation m_loc{};
+    std::filesystem::path m_path;
 
     std::optional<Token> nextToken();
 

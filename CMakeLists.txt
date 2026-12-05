@@ -52,3 +52,9 @@ endif()
 add_executable(ionsl-lsp ${SRC_FILES})
 
 target_link_libraries(ionsl-lsp PUBLIC ionsl langsvr)
+
+configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/std/stdlib.ionsl"
+        "${CMAKE_BINARY_DIR}/stdlib.ionsl"
+        COPYONLY
+)

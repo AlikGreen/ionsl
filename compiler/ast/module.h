@@ -13,7 +13,8 @@
 
 namespace ionsl
 {
-class Compiler;
+    class FunctionDecl;
+    class Compiler;
 class Declaration;
 
 class Module
@@ -37,6 +38,9 @@ public:
     [[nodiscard]] const std::vector<Declaration*>& declarations() const { return m_declarations; }
     std::vector<Declaration*>& declarations() { return m_declarations; }
 
+    [[nodiscard]] const std::vector<FunctionDecl*>& functionInstances() const { return m_functionInstances; }
+    std::vector<FunctionDecl*>& functionInstances() { return m_functionInstances; }
+
     [[nodiscard]] Arena& arena() const { return *m_arena; }
 
     [[nodiscard]] std::string name() const { return m_name; }
@@ -53,6 +57,7 @@ private:
     DiagnosticSink m_diagnostics;
 
     std::vector<Declaration*> m_declarations;
+    std::vector<FunctionDecl*> m_functionInstances;
 
     Compiler* m_compiler{};
 

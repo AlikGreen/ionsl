@@ -15,13 +15,6 @@ namespace ionsl
     }
 
 
-    SemaContext SemaContext::forGenericDecl(const std::span<GenericParam * const> params) const
-    {
-        auto c = *this;
-        c.visibleGenericParams = params;
-        return c;
-    }
-
     SemaContext SemaContext::withExpectedReturnType(TypeId returnType) const
     {
         auto c = *this;

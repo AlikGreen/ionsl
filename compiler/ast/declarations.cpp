@@ -46,15 +46,15 @@ namespace ionsl
         decl->id = id;
         decl->attributes = attributes->clone(arena);
         decl->name = name;
-        decl->paramsScope = paramsScope;
+        decl->scope = scope;
 
         decl->returnType = returnType->clone(arena);
 
-        for(const auto* param : genericParams)
-            decl->genericParams.push_back(param->clone(arena));
-
         for(const auto* param : params)
             decl->params.push_back(param->clone(arena));
+
+        for(const auto* param : genericParams)
+            decl->genericParams.push_back(param->clone(arena));
 
         if(body)
             decl->body = body->clone(arena);
@@ -120,6 +120,9 @@ namespace ionsl
 
         for(const auto* interface : interfaces)
             decl->interfaces.push_back(interface->clone(arena));
+
+        for(const auto* param : genericParams)
+            decl->genericParams.push_back(param->clone(arena));
 
         decl->resolvedInterfaces = resolvedInterfaces;
 

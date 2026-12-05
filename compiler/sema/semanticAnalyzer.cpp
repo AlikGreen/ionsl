@@ -197,7 +197,8 @@ namespace ionsl
                 std::vector<TypeId> paramTypes;
                 for(const auto* param : funcDecl->params)
                 {
-                    paramTypes.push_back(resolveType(*param->type, ctx.forGenericDecl(funcDecl->genericParams).withScope(funcDecl->paramsScope)));
+                    // TODO maybe want to use parent scope? think about it
+                    paramTypes.push_back(resolveType(*param->type, ctx.withScope(funcDecl->scope)));
                 }
 
                 auto conversion = m_typeSystem.conversionCost(argumentTypes, paramTypes);
@@ -228,9 +229,9 @@ namespace ionsl
                 for(const auto [param, arg] : std::ranges::zip_view(funcDecl->genericParams, expression.genericArgs))
                     subs[param->id] = arg->resolvedType;
 
-                SemaContext genericCtx = ctx.forGenericDecl(funcDecl->genericParams).withSubs(subs);
+                SemaContext genericCtx = ctx.withSubs(subs);
 
-                funcDecl = instantiateFunction(*funcDecl, genericCtx);
+                funcDecl =  instantiateFunction(*funcDecl, genericCtx);
             }
 
             for(const auto& [arg, param] : std::views::zip(expression.args, funcDecl->params))
@@ -527,11 +528,6 @@ namespace ionsl
 
     void SemanticAnalyzer::checkDeclaration(Declaration &declaration, const SemaContext& ctx)
     {
-        for (const auto attrib : declaration.attributes->attributes)
-        {
-            checkAttribute(*attrib, ctx);
-        }
-
         if(const auto funcDecl = declaration.as<FunctionDecl>())
             checkFunctionDecl(*funcDecl, ctx);
         else if(const auto interfaceDecl = declaration.as<InterfaceDecl>())
@@ -551,16 +547,12 @@ namespace ionsl
         if (!declaration.body)
              return;
 
-        SemaContext bodyCtx = ctx.withExpectedReturnType(declaration.returnType->resolvedType);
+        SemaContext bodyCtx = ctx.withExpectedReturnType(declaration.returnType->resolvedType).withScope(declaration.scope);
+
+        checkBlockStmt(*declaration.body, bodyCtx);
 
         if (declaration.genericParams.empty())
-        {
-            checkBlockStmt(*declaration.body, bodyCtx);
             return;
-        }
-
-        // check the generic function for errors
-        checkBlockStmt(*declaration.body, bodyCtx.forGenericDecl(declaration.genericParams));
 
         for (const auto& specialization : m_specializations)
         {
@@ -571,7 +563,7 @@ namespace ionsl
             for(const auto [param, typeId] : std::ranges::zip_view(declaration.genericParams, specialization.typeArgs))
                 subs[param->id] = typeId;
 
-            SemaContext genericCtx = bodyCtx.forGenericDecl(declaration.genericParams).withSubs(subs);
+            SemaContext genericCtx = bodyCtx.withSubs(subs);
 
             const SymbolId newName = specialization.newName.empty() ? declaration.name : m_symbols.intern(specialization.newName);
 
@@ -581,11 +573,13 @@ namespace ionsl
 
     void SemanticAnalyzer::checkStructDecl(const StructDecl &declaration, const SemaContext& ctx)
     {
+        const auto innerCtx = ctx.withScope(declaration.scope);
+
         for(const auto method : declaration.methods)
-            checkFunctionDecl(*method, ctx);
+            checkFunctionDecl(*method, innerCtx);
 
         for(const auto field : declaration.fields)
-            checkValueDecl(*field, ctx);
+            checkValueDecl(*field, innerCtx);
     }
 
     void SemanticAnalyzer::checkInterfaceDecl(const InterfaceDecl &declaration, const SemaContext& ctx)
@@ -630,7 +624,7 @@ namespace ionsl
 
     void SemanticAnalyzer::checkAliasDecl(AliasDecl &declaration, const SemaContext &ctx)
     {
-        resolveType(*declaration.targetType, ctx.forGenericDecl(declaration.genericParams));
+        resolveType(*declaration.targetType, ctx.withScope(declaration.scope));
     }
 
     void SemanticAnalyzer::checkAttributeDecl(const AttributeDecl &declaration, const SemaContext &ctx)
@@ -673,36 +667,23 @@ namespace ionsl
 
     void SemanticAnalyzer::checkFunctionDeclSignature(FunctionDecl &declaration, const SemaContext &ctx)
     {
-        const auto genericCtx = ctx.forGenericDecl(declaration.genericParams);
+        const auto genericCtx = ctx.withScope(declaration.scope);
 
         resolveType(*declaration.returnType, genericCtx);
 
         for(const auto param : declaration.params)
             checkDeclarationSignature(*param, genericCtx);
-
-        // for(auto it = declaration.params.begin(); it != declaration.params.end();)
-        // {
-        //     const auto param = *it;
-        //     checkDeclarationSignature(*param, genericCtx);
-        //
-        //     if (tryExtractResourceDecl(*param, declaration))
-        //     {
-        //         m_scopeTable.unregisterDecl(declaration.paramsScope, (*it)->name, (*it)->id);
-        //         it = declaration.params.erase(it);
-        //     }else
-        //     {
-        //         ++it;
-        //     }
-        // }
     }
 
     void SemanticAnalyzer::checkStructDeclSignature(const StructDecl &declaration, const SemaContext &ctx)
     {
+        const auto innerCtx = ctx.withScope(declaration.scope);
+
         for(const auto field : declaration.fields)
-            checkDeclarationSignature(*field, ctx);
+            checkDeclarationSignature(*field, innerCtx);
 
         for(const auto method : declaration.methods)
-            checkDeclarationSignature(*method, ctx);
+            checkDeclarationSignature(*method, innerCtx);
     }
 
     void SemanticAnalyzer::checkInterfaceDeclSignature(const InterfaceDecl &declaration, const SemaContext &ctx)
@@ -930,25 +911,11 @@ namespace ionsl
 
     TypeId SemanticAnalyzer::resolveNamedType(NamedTypeSyntax &syntax, const SemaContext& ctx)
     {
-        const SymbolId name = syntax.name.parts[0];
-        for (const auto* param : ctx.visibleGenericParams)
+        auto candidates = find(syntax.name, ctx);
+
+        for(const DeclId id : candidates)
         {
-            if (param->name != name) continue;
-
-            if (ctx.substitutions)
-            {
-                const auto it = ctx.substitutions->find(param->id);
-                if (it != ctx.substitutions->end())
-                    return syntax.resolvedType = it->second;
-            }
-            return syntax.resolvedType = m_typeSystem.types().getGenericType(param->id);
-        }
-
-        auto decls = find(syntax.name, ctx);
-
-        for(const DeclId id : decls)
-        {
-            // TODO make sure type matches full signature when introducing generics
+            // TODO make sure type matches full signature for generics
             Declaration* decl = m_declTable.get(id);
             if(decl->is<StructDecl>())
             {
@@ -963,9 +930,16 @@ namespace ionsl
             {
                 return syntax.resolvedType = m_typeSystem.types().getEnumType(decl->id);
             }
-            if(decl->is<TypeGenericParam>())
+            if(const auto typeParam = decl->as<TypeGenericParam>())
             {
-                return syntax.resolvedType = m_typeSystem.types().getGenericType(decl->id);
+                if (ctx.substitutions)
+                {
+                    const auto it = ctx.substitutions->find(typeParam->id);
+                    if (it != ctx.substitutions->end())
+                        return syntax.resolvedType = it->second;
+                }
+
+                return syntax.resolvedType = m_typeSystem.types().getGenericType(typeParam->id);
             }
             if(const AliasDecl* alias = decl->as<AliasDecl>())
             {
@@ -1018,7 +992,7 @@ namespace ionsl
 
         size_t key = hashGenericInst(alias.id, genericArgTypes);
 
-        TypeId resolvedType = resolveType(*alias.targetType, ctx.forGenericDecl(alias.genericParams).withSubs(typeSubstitutions));
+        TypeId resolvedType = resolveType(*alias.targetType, ctx.withScope(alias.scope).withSubs(typeSubstitutions));
 
         if (!alias.genericParams.empty())
         {
@@ -1073,18 +1047,20 @@ namespace ionsl
         if (const auto it = m_funcInstCache.find(key); it != m_funcInstCache.end())
             return it->second;
 
+        const ScopeId outerScope = m_scopeTable.getScope(genericFunction.scope).parent;
+        const ScopeId instScope = m_scopeTable.create(outerScope);
+
         FunctionDecl* concreteFunc = genericFunction.clone(m_module.arena());
         concreteFunc->id = m_declAllocator.allocate();
         concreteFunc->name = newName;
+        concreteFunc->genericParams.clear();
+        concreteFunc->scope = instScope;
+
+        m_funcInstCache.emplace(key, concreteFunc);
+        m_module.functionInstances().push_back(concreteFunc);
 
         checkFunctionDeclSignature(*concreteFunc, ctx);
         checkBlockStmt(*concreteFunc->body, ctx.withExpectedReturnType(concreteFunc->returnType->resolvedType));
-
-        concreteFunc->genericParams.clear();
-
-        addGlobalDecl(*concreteFunc);
-
-        m_funcInstCache.emplace(key, concreteFunc);
 
         return concreteFunc;
     }
@@ -1133,9 +1109,6 @@ namespace ionsl
             current = m_scopeTable.find(members, name.parts[i]);
         }
 
-        if (current.empty())
-            return {};
-
         return current;
     }
 
@@ -1150,12 +1123,6 @@ namespace ionsl
         return ScopeId::None;
     }
 
-    void SemanticAnalyzer::addGlobalDecl(Declaration& decl)
-    {
-        m_pendingTopLevelDecls.push_back(&decl);
-        m_scopeTable.registerDecl(ScopeId::None, decl.name, decl.id);
-        m_globalScope.registerDecl(decl.name, decl.id);
-    }
 
     size_t SemanticAnalyzer::hashGenericInst(const DeclId genericId, const std::vector<TypeId>& typeArgs, const SymbolId name) const
     {

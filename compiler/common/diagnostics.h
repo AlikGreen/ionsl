@@ -2,7 +2,9 @@
 #include <cstdint>
 #include <format>
 #include <string>
+#include <utility>
 #include <vector>
+#include <filesystem>
 
 namespace ionsl
 {
@@ -14,15 +16,17 @@ struct SourceLocation
 struct SourceSpan
 {
     SourceSpan() = default;
-    explicit SourceSpan(const SourceLocation start, const SourceLocation end)
-        : startLoc(start), endLoc(end) { }
+    explicit SourceSpan(std::filesystem::path path, const SourceLocation& start, const SourceLocation& end)
+        : path(std::move(path)), startLoc(start), endLoc(end)
+    { }
 
+    std::filesystem::path path;
     SourceLocation startLoc;
     SourceLocation endLoc;
 
-    static SourceSpan between(const SourceSpan first, const SourceSpan last)
+    static SourceSpan between(const SourceSpan& first, const SourceSpan& last)
     {
-        return SourceSpan{first.startLoc, last.endLoc};
+        return SourceSpan{first.path, first.startLoc, last.endLoc};
     }
 };
 
@@ -30,6 +34,21 @@ enum class Severity
 {
     Info, Warning, Error
 };
+
+inline std::string toString(Severity severity)
+{
+    switch (severity)
+    {
+        case Severity::Info:
+            return "info";
+        case Severity::Warning:
+            return "warning";
+        case Severity::Error:
+            return "error";
+    }
+
+    return "";
+}
 
 struct Diagnostic
 {
@@ -42,12 +61,17 @@ struct Diagnostic
     {
         return Diagnostic{std::format(fmt, std::forward<Args>(args)...), span, Severity::Error};
     }
+
+    std::string formatMessage() const
+    {
+        return std::format("{}:{}:{}: {}: {}", sourceSpan.path.string(), sourceSpan.startLoc.line, sourceSpan.startLoc.column, toString(severity), message);
+    }
 };
 
 class DiagnosticSink
 {
 public:
-    void add(const std::string& message, SourceSpan span, Severity severity) { m_diagnostics.emplace_back(message, span, severity); }
+    void add(const std::string& message, const SourceSpan& span, Severity severity) { m_diagnostics.emplace_back(message, span, severity); }
     void add(const Diagnostic& diagnostic) { m_diagnostics.emplace_back(diagnostic); }
 
     template<typename... Args>

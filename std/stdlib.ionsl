@@ -1,17 +1,11 @@
-// [[target(hlsl, "ConstantBuffer")]]   type ConstantBuffer<T>;
-// [[target(hlsl, "StructuredBuffer")]] type StructuredBuffer<T>;
-// [[target(hlsl, "RWStructuredBuffer")]] type RWStructuredBuffer<T>;
-// [[target(hlsl, "SamplerState")]]     type SamplerState;
+// --- ATTRIBUTES ---
 
-attribute hlsl(function : string);
+attribute hlsl(expr : string = "");
 
 // parameter builtin attributes
 attribute sv_position();
 attribute sv_vertexid();
 attribute sv_dispatchthreadid();
-
-// could use this instead
-// attribute builtin(name : string);
 
 attribute constant();
 attribute push_constant();
@@ -23,48 +17,55 @@ attribute shader(shaderType : string);
 attribute binding(index : u32, space : u32 = 0u);
 attribute access(access : string);
 
-type vec2<T> = vector::<T, 2>;
-type vec3<T> = vector::<T, 3>;
-type vec4<T> = vector::<T, 4>;
+// --- TYPE ALIASES ---
+
+type vec2::<T> = vector::<T, 2>;
+type vec3::<T> = vector::<T, 3>;
+type vec4::<T> = vector::<T, 4>;
 
 type vec2f = vector::<f32, 2>;
 type vec3f = vector::<f32, 3>;
 type vec4f = vector::<f32, 4>;
-type vec3i = vector<i32, 3>;
+type vec3i = vector::<i32, 3>;
 
-type mat3x3<T> = matrix<T, 3, 3>;
-type mat4x4<T> = matrix<T, 4, 4>;
+type mat3x3::<T> = matrix::<T, 3, 3>;
+type mat4x4::<T> = matrix::<T, 4, 4>;
 
-type mat3f = matrix<f32, 3, 3>;
-type mat4f = matrix<f32, 4, 4>;
+type mat3f = matrix::<f32, 3, 3>;
+type mat4f = matrix::<f32, 4, 4>;
 
-[[hlsl(function = "normalize")]]
+// --- FUNCTIONS ---
+
+[[hlsl(expr = "normalize($val)")]]
 fn normalize(val : vec3f) -> vec3f;
 
-[[hlsl(function = "dot")]]
+[[hlsl(expr = "dot($left, $right)")]]
 fn dot(left : vec3f, right : vec3f) -> f32;
 
-[[hlsl(function = "max")]]
+[[hlsl(expr = "max($left, $right)")]]
 fn max(left : f32, right : f32) -> f32;
 
-[[hlsl(function = "mul")]]
+[[hlsl(expr = "mul($mat, $vec)")]]
 fn mul(mat : mat4f, vec : vec4f) -> vec4f;
 
-[[hlsl(function = "pow")]]
+[[hlsl(expr = "pow($base, $power)")]]
 fn pow(base : f32, power : f32) -> f32;
 
-[[hlsl(function = "clamp")]]
+[[hlsl(expr = "clamp($value, $min, $max)")]]
 fn clamp(value : vec3f, min : vec3f, max : vec3f) -> vec3f;
 
-// [[hlsl(expr = "$lhs + $rhs")]]
-// operator +(lhs : f32, rhs : f32) -> f32;
+// --- TYPES ---
 
-// operator +(lhs : vec3f, rhs : vec3f) -> vec3f
-// {
-//     return vec3f(lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z);
-// }
+[[hlsl]]
+struct Sampler
+{
 
-// operator prefix++(value : vec3f) -> vec3f
-// {
-//     return vec3f(value.x + 1, value.y + 1, value.z + 1);
-// }
+}
+
+// T should be required to be a trivial type
+[[hlsl]]
+struct Texture2D::<T>
+{
+    [[hlsl(expr = "$this.Sample($sampler, $uv)")]]
+    fn sample(sampler : Sampler, uv : vec2f) -> T;
+}

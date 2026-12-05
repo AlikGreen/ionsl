@@ -74,26 +74,21 @@ namespace ionsl
     void AstWalker::walkDeclaration(Declaration& declaration)
     {
         if(m_declarationCallback)
-        {
             m_declarationCallback(declaration);
-        }
 
         if(auto* function = declaration.as<FunctionDecl>())
         {
             if(function->returnType != nullptr)
-            {
                 walk(*function->returnType);
-            }
 
             for(auto* parameter : function->params)
-            {
                 walk(*parameter);
-            }
+
+            for(auto* genericParam : function->genericParams)
+                walk(*genericParam);
 
             if(function->body != nullptr)
-            {
                 walk(*function->body);
-            }
 
             return;
         }
@@ -101,14 +96,13 @@ namespace ionsl
         if(auto* structure = declaration.as<StructDecl>())
         {
             for(auto* field : structure->fields)
-            {
                 walk(*field);
-            }
+
+            for(auto* genericParam : structure->genericParams)
+                walk(*genericParam);
 
             for(auto* field : structure->methods)
-            {
                 walk(*field);
-            }
 
             return;
         }
@@ -116,9 +110,7 @@ namespace ionsl
         if(auto* interface = declaration.as<InterfaceDecl>())
         {
             for(auto* field : interface->methods)
-            {
                 walk(*field);
-            }
 
             return;
         }

@@ -43,7 +43,7 @@ namespace ionsl
     std::optional<TypeId> Module::findType(const std::string &name) const
     {
         // FIXME PLEASE
-        auto tokens = Lexer::tokenize(name);
+        auto tokens = Lexer::tokenize(name, "");
         Parser parser{tokens, *m_compiler, "", ""};
         auto type = parser.parseType();
 

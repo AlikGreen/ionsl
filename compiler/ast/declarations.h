@@ -51,7 +51,7 @@ public:
     TypeSyntax* returnType;
     std::vector<ValueDecl*> params;
     std::vector<GenericParam*> genericParams;
-    ScopeId paramsScope = ScopeId::None;
+    ScopeId scope = ScopeId::Error;
     BlockStmt* body;
 
     FunctionDecl* clone(Arena &arena) const override;
@@ -83,6 +83,8 @@ public:
     ScopeId scope;
     std::vector<TypeId> resolvedInterfaces;
     std::vector<TypeSyntax*> interfaces;
+
+    std::vector<GenericParam*> genericParams;
 
     std::vector<ValueDecl*> fields;
     std::vector<FunctionDecl*> methods;

@@ -53,8 +53,8 @@ namespace ionsl
 
     static constexpr uint32_t kMaxSymbolLength = 3;
 
-    Lexer::Lexer(const std::string_view source)
-        : m_source(source)  { }
+    Lexer::Lexer(const std::string_view source, const std::filesystem::path &path)
+        : m_source(source), m_path(path)  { }
 
     std::vector<Token> Lexer::tokenize()
     {
@@ -69,14 +69,14 @@ namespace ionsl
                 break;
         }
 
-        tokens.push_back({TokenKind::EndOfFile, "end", SourceSpan(m_loc, m_loc)});
+        tokens.push_back({TokenKind::EndOfFile, "end", SourceSpan(m_path, m_loc, m_loc)});
 
         return tokens;
     }
 
-    std::vector<Token> Lexer::tokenize(const std::string_view source)
+    std::vector<Token> Lexer::tokenize(const std::string_view source, std::filesystem::path path)
     {
-        Lexer lexer{source};
+        Lexer lexer{source, path};
         return lexer.tokenize();
     }
 
@@ -200,7 +200,7 @@ namespace ionsl
         Token token{};
         token.kind = kind;
         token.text = m_source.substr(startLoc.offset, m_loc.offset - startLoc.offset);
-        token.span = SourceSpan{ startLoc, m_loc };
+        token.span = SourceSpan{ m_path, startLoc, m_loc };
         return token;
     }
 

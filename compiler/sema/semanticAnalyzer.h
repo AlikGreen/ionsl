@@ -95,8 +95,6 @@ private:
     std::vector<DeclId> find(const QualifiedName& name, const SemaContext& ctx) const;
     ScopeId memberScopeOf(const Declaration &decl) const;
 
-    void addGlobalDecl(Declaration& decl);
-
     size_t hashGenericInst(DeclId genericId, const std::vector<TypeId> &typeArgs, SymbolId name = SymbolId::Invalid) const;
 
     std::string getTypeName(TypeId id) const;
