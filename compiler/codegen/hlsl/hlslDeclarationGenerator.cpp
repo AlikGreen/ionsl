@@ -86,12 +86,6 @@ namespace ionsl
         if(!decl.genericParams.empty() || (decl.attributes && decl.attributes->contains("hlsl", m_symbols)))
             return false;
 
-        if (decl.representation == Representation::Transparent)
-        {
-            genType(decl.fields.at(0)->type->resolvedType);
-            return true;
-        }
-
         for(auto interface : decl.resolvedInterfaces)
         {
             m_writer.write("// Implements interface '");

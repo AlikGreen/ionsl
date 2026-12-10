@@ -135,8 +135,12 @@ namespace ionsl
 
     void HlslGenerator::genStructType(StructType& type)
     {
-        auto decl = m_declTable.get(type.declId);
-        m_writer.writeSymbol(decl->as<StructDecl>()->name);
+        auto decl = m_declTable.get(type.declId)->as<StructDecl>();
+
+        if (decl->representation == Representation::Transparent)
+            genType(decl->fields.at((0))->type->resolvedType); // TODO probably improve this
+        else
+            m_writer.writeSymbol(decl->name);
     }
 
 
