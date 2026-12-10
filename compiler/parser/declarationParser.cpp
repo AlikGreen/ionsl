@@ -7,6 +7,7 @@ namespace ionsl
         try
         {
             parseAttributes();
+            parseModifiers();
 
             switch (peek().kind)
             {
@@ -129,6 +130,8 @@ namespace ionsl
         decl->name = m_symbolTable.intern(advance().text);
         m_scopeTable.registerDecl(m_currentScope, decl->name, decl->id);
 
+        decl->modifiers = takeModifiers();
+
         ScopeId outerScope = m_currentScope;
         m_currentScope = decl->scope = m_scopeTable.create(m_currentScope);
 
@@ -152,9 +155,11 @@ namespace ionsl
 
         expect(TokenKind::LBrace);
 
+        // Parameters
         while(!match(TokenKind::RBrace))
         {
             parseAttributes();
+            parseModifiers();
             if(check(TokenKind::KwFunction))
             {
                 auto* funcDecl = parseFunctionDecl();
@@ -165,7 +170,7 @@ namespace ionsl
                 auto* fieldDecl = parseValueDecl();
                 decl->fields.push_back(fieldDecl);
                 m_scopeTable.registerDecl(m_currentScope, fieldDecl->name, fieldDecl->id);
-                expect(TokenKind::Comma);
+                expect(TokenKind::Semicolon);
             }
         }
 
@@ -217,6 +222,8 @@ namespace ionsl
         m_scopeTable.registerDecl(m_currentScope, decl->name, decl->id);
         expect(TokenKind::Colon);
         decl->type = parseType();
+
+        decl->modifiers = takeModifiers();
 
         if(match(TokenKind::Equal))
             decl->initializer = parseExpression();

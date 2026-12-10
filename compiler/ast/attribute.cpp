@@ -28,7 +28,7 @@ namespace ionsl
         return attrib;
     }
 
-    const AttributeArg* Attribute::getArg(const std::string &argName, const SymbolTable& symbols) const
+    const AttributeArg* Attribute::findArg(const std::string &argName, const SymbolTable& symbols) const
     {
         for (const auto arg : args)
         {

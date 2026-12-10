@@ -17,7 +17,6 @@ namespace ionsl
         if (size > Page::kPageSize)
             throw std::bad_alloc();
 
-
         Page* page = m_pages.back().get();
 
         size_t offset = page->offset;

@@ -1,6 +1,6 @@
 #include "semanticAnalyzer.h"
 
-#include <iostream>
+#include <functional>
 #include <ranges>
 #include <unordered_set>
 
@@ -15,30 +15,19 @@ namespace ionsl
     {
         const SemaContext ctx{};
 
-        for(auto it = m_module.declarations().begin(); it != m_module.declarations().end(); ++it)
+        for(const auto decl : m_module.declarations())
         {
-            checkDeclarationSignature(*(*it), ctx);
-
-            for (auto* resource : m_pendingTopLevelDecls)
-            {
-                it = m_module.declarations().insert(it, resource);
-                ++it;
-            }
-
-            m_pendingTopLevelDecls.clear();
+            checkDeclarationSignature(*decl, ctx);
         }
 
-        for(auto it = m_module.declarations().begin(); it != m_module.declarations().end(); ++it)
+        for(const auto decl : m_module.declarations())
         {
-            checkDeclaration(*(*it), ctx);
+            checkStructFields(*decl, ctx);
+        }
 
-            for (auto* resource : m_pendingTopLevelDecls)
-            {
-                it = m_module.declarations().insert(it, resource);
-                ++it;
-            }
-
-            m_pendingTopLevelDecls.clear();
+        for(const auto decl : m_module.declarations())
+        {
+            checkDeclaration(*decl, ctx);
         }
     }
 
@@ -46,6 +35,7 @@ namespace ionsl
     {
         return SemanticAnalyzer(module, symbolTable, typeSystem, scopeTable, declAllocator, specializations).analyze();
     }
+
 
     TypeId SemanticAnalyzer::checkExpression(Expression*& expression, const SemaContext& ctx)
     {
@@ -81,7 +71,7 @@ namespace ionsl
         const auto result = m_typeSystem.resolveBinaryTypes(expression.op, leftType, rightType);
         if(!result)
         {
-            error(expression.span, "operator '{}' cannot be applied to operands of type '{}' and '{}'",
+            error(ctx, expression.span, "operator '{}' cannot be applied to operands of type '{}' and '{}'",
               opToString(expression.op),
               getTypeName(leftType),
               getTypeName(rightType));
@@ -105,7 +95,7 @@ namespace ionsl
         const auto result = m_typeSystem.resolveUnaryType(expression.op, operandType);
         if(!result)
         {
-            error(expression.span, "unary operator '{}' cannot be applied to type '{}'",
+            error(ctx, expression.span, "unary operator '{}' cannot be applied to type '{}'",
                   opToString(expression.op),
                   getTypeName(operandType));
             return TypeId::Error;
@@ -133,10 +123,8 @@ namespace ionsl
         for(const auto arg : expression.genericArgs)
             resolveTypeArg(*arg, ctx);
 
-        m_speculative = true;
-        if(resolveType(*typeSyntax, ctx) != TypeId::Error)
+        if(resolveType(*typeSyntax, ctx.asSpeculative()) != TypeId::Error)
         {
-            m_speculative = false;
             auto* construct = m_module.arena().create<ConstructExpr>();
             construct->type = typeSyntax;
             construct->args = expression.args;
@@ -144,7 +132,6 @@ namespace ionsl
             slot = construct;
             return typeSyntax->resolvedType;
         }
-        m_speculative = false;
 
         // TODO check non identifier calls eg
         // var func = () -> { return 2; };
@@ -157,7 +144,7 @@ namespace ionsl
         auto candidates = find(identifier.name, ctx);
         if (candidates.empty())
         {
-            error(expression.span, "no function named '{}' exists", identifier.name.string(m_symbols));
+            error(ctx, expression.span, "no function named '{}' exists", identifier.name.string(m_symbols));
             return TypeId::Error;
         }
 
@@ -299,7 +286,7 @@ namespace ionsl
 
         // TODO diagnostics if no candidates
         if (bestCandidateDecl == DeclId::Error)
-            error(expression.span, "cannot resolve name {}", expression.name.string(m_symbols));
+            error(ctx, expression.span, "cannot resolve name {}", expression.name.string(m_symbols));
 
 
         expression.decl = bestCandidateDecl;
@@ -316,7 +303,7 @@ namespace ionsl
 
         if (!m_typeSystem.types().isIntegral(indexType))
         {
-            error(expression.index->span, "array index must be an integer");
+            error(ctx, expression.index->span, "array index must be an integer");
             return TypeId::Error;
         }
 
@@ -334,8 +321,16 @@ namespace ionsl
 
             return expression.resultType = resourceDecl->type;
         }
+        if (const auto matrixType = type.as<MatrixType>())
+        {
+            return expression.resultType = m_typeSystem.types().getVectorType(matrixType->scalarType, matrixType->columns);
+        }
+        if (const auto vectorType = type.as<VectorType>())
+        {
+            return expression.resultType = m_typeSystem.types().getPrimitiveType(vectorType->scalarType);
+        }
 
-        error(expression.array->span, "cannot index into non-array type");
+        error(ctx, expression.array->span, "cannot index into non-array type");
         return TypeId::Error;
     }
 
@@ -398,7 +393,7 @@ namespace ionsl
 
             if (!field)
             {
-                error(expression.span, "struct '{}' has no field named '{}'",
+                error(ctx, expression.span, "struct '{}' has no field named '{}'",
                       m_symbols.get(structDecl->name),
                       m_symbols.get(expression.memberName));
                 return TypeId::Error;
@@ -419,7 +414,7 @@ namespace ionsl
 
                 if (index >= vectorType->dimension)
                 {
-                    error(expression.span, "component '{}' is out of bounds for vector of dimension {}",
+                    error(ctx, expression.span, "component '{}' is out of bounds for vector of dimension {}",
                           c, vectorType->dimension);
                     return TypeId::Error;
                 }
@@ -439,7 +434,7 @@ namespace ionsl
             return m_typeSystem.types().getPrimitiveType(vectorType->scalarType);
         }
 
-        error(expression.span, "cannot access member '{}' on non-aggregate type",
+        error(ctx, expression.span, "cannot access member '{}' on non-aggregate type",
           m_symbols.get(expression.memberName));
         return TypeId::Error;
     }
@@ -514,7 +509,7 @@ namespace ionsl
         {
             if(!m_typeSystem.conversionCost(returnType, ctx.expectedReturnType))
             {
-                error(statement.span, "cannot return value of type '{}' from function returning '{}'",
+                error(ctx, statement.span, "cannot return value of type '{}' from function returning '{}'",
                       getTypeName(returnType),
                       getTypeName(ctx.expectedReturnType));
             }
@@ -571,7 +566,7 @@ namespace ionsl
         }
     }
 
-    void SemanticAnalyzer::checkStructDecl(const StructDecl &declaration, const SemaContext& ctx)
+    void SemanticAnalyzer::checkStructDecl(StructDecl &declaration, const SemaContext& ctx)
     {
         const auto innerCtx = ctx.withScope(declaration.scope);
 
@@ -637,7 +632,7 @@ namespace ionsl
             {
                 if (!m_evaluator.evaluate(*field->initializer))
                 {
-                    error(field->initializer->span, "attribute parameter initializer must be a compile-time constant");
+                    error(ctx, field->initializer->span, "attribute parameter initializer must be a compile-time constant");
                 }
             }
         }
@@ -675,12 +670,23 @@ namespace ionsl
             checkDeclarationSignature(*param, genericCtx);
     }
 
-    void SemanticAnalyzer::checkStructDeclSignature(const StructDecl &declaration, const SemaContext &ctx)
+    void SemanticAnalyzer::checkStructDeclSignature(StructDecl &declaration, const SemaContext &ctx)
     {
-        const auto innerCtx = ctx.withScope(declaration.scope);
+        Representation repr = Representation::Default;
+        if(auto reprAttrib = declaration.attributes->find("repr", m_symbols))
+        {
+            // if changed in stdlib needs changing here
+            const auto kindArg = reprAttrib->findArg("kind", m_symbols);
+            const std::string kindString = std::get<std::string>(*kindArg->value);
+            if (kindString == "transparent")
+                repr = Representation::Transparent;
 
-        for(const auto field : declaration.fields)
-            checkDeclarationSignature(*field, innerCtx);
+            // TODO validate field(s)
+        }
+
+        declaration.representation = repr;
+
+        const auto innerCtx = ctx.withScope(declaration.scope);
 
         for(const auto method : declaration.methods)
             checkDeclarationSignature(*method, innerCtx);
@@ -692,13 +698,24 @@ namespace ionsl
             checkDeclarationSignature(*method, ctx);
     }
 
+    void SemanticAnalyzer::checkStructFields(Declaration &declaration, const SemaContext &ctx)
+    {
+        if (auto* structure = declaration.as<StructDecl>())
+        {
+            const auto innerCtx = ctx.withScope(structure->scope);
+
+            for(const auto field : structure->fields)
+                checkDeclarationSignature(*field, innerCtx);
+        }
+    }
+
     void SemanticAnalyzer::checkAttribute(Attribute &attribute, const SemaContext &ctx)
     {
         AttributeDecl* decl = nullptr;
         for(const DeclId id : find(attribute.name, ctx))
             if(auto* a = m_declTable.get(id)->as<AttributeDecl>()) { decl = a; break; }
 
-        if(!decl) { error(attribute.span, "unknown attribute '{}'", attribute.name.string(m_symbols)); return; }
+        if(!decl) { error(ctx, attribute.span, "unknown attribute '{}'", attribute.name.string(m_symbols)); return; }
         attribute.decl = decl->id;
 
         // TODO check this is a valid target
@@ -714,13 +731,13 @@ namespace ionsl
             {
                 if(sawNamed)
                 {
-                    error(arg->span, "positional argument after named argument");
+                    error(ctx, arg->span, "positional argument after named argument");
                     return;
                 }
 
                 if(nextPositional >= foundArgs.size())
                 {
-                    error(arg->span, "too many arguments");
+                    error(ctx, arg->span, "too many arguments");
                     return;
                 }
 
@@ -732,7 +749,7 @@ namespace ionsl
                 auto it = std::ranges::find(decl->fields, arg->name, &ValueDecl::name);
                 if(it == decl->fields.end())
                 {
-                    error(arg->span, "no parameter named '{}'", m_symbols.get(arg->name));
+                    error(ctx, arg->span, "no parameter named '{}'", m_symbols.get(arg->name));
                     return;
                 }
 
@@ -740,17 +757,20 @@ namespace ionsl
 
                 if(foundArgs[idx])
                 {
-                    error(arg->span, "parameter already supplied", m_symbols.get(arg->name));
+                    error(ctx, arg->span, "parameter already supplied", m_symbols.get(arg->name));
                     return;
                 }
             }
 
-            checkExpression(arg->expression, ctx);
-            arg->value = m_evaluator.evaluate(*arg->expression);
+            if (!arg->value)
+            {
+                checkExpression(arg->expression, ctx);
+                arg->value = m_evaluator.evaluate(*arg->expression);
+            }
 
             if(!arg->value)
             {
-                error(arg->span, "attribute arguments must be constant");
+                error(ctx, arg->span, "attribute arguments must be constant");
                 return;
             }
             foundArgs[idx] = arg;
@@ -768,7 +788,7 @@ namespace ionsl
                 continue;
             }
 
-            if(!p.initializer) { error(decl->fields[i]->span, "missing required argument '{}'", m_symbols.get(decl->fields[i]->name)); return; }
+            if(!p.initializer) { error(ctx, decl->fields[i]->span, "missing required argument '{}'", m_symbols.get(decl->fields[i]->name)); return; }
 
             const auto def = m_evaluator.evaluate(*p.initializer);
 
@@ -817,7 +837,7 @@ namespace ionsl
     {
         if(syntax.arguments.size() != 2)
         {
-            error(syntax.span, "vector type expects 2 arguments");
+            error(ctx, syntax.span, "vector type expects 2 arguments");
             return TypeId::Error;
         }
 
@@ -828,7 +848,7 @@ namespace ionsl
         const auto res = m_evaluator.evaluate(*syntax.arguments.at(1)->as<TypeArgumentValue>()->expression);
         if(!res || !std::holds_alternative<ConstantInt>(*res))
         {
-            error(syntax.arguments.at(1)->span, "vector dimension must be a compile-time constant integer");
+            error(ctx, syntax.arguments.at(1)->span, "vector dimension must be a compile-time constant integer");
             return TypeId::Error;
         }
 
@@ -836,7 +856,7 @@ namespace ionsl
 
         if (dimension < 2 || dimension > 4)
         {
-            error(syntax.arguments.at(1)->span, "invalid vector dimension ({}), dimension must be between 2 and 4", dimension);
+            error(ctx, syntax.arguments.at(1)->span, "invalid vector dimension ({}), dimension must be between 2 and 4", dimension);
             return TypeId::Error;
         }
 
@@ -849,7 +869,7 @@ namespace ionsl
             return syntax.resolvedType = m_typeSystem.types().getGenericVectorType(elementType, dimension);
         }
 
-        error(syntax.span, "vector element type must be a scalar type");
+        error(ctx, syntax.span, "vector element type must be a scalar type");
         return TypeId::Error;
     }
 
@@ -857,7 +877,7 @@ namespace ionsl
     {
         if(syntax.arguments.size() != 3)
         {
-            error(syntax.span, "matrix type expects 3 arguments");
+            error(ctx, syntax.span, "matrix type expects 3 arguments");
             return TypeId::Error;
         }
 
@@ -866,7 +886,7 @@ namespace ionsl
 
         if(!rowsRes || !std::holds_alternative<ConstantInt>(*rowsRes))
         {
-            error(syntax.arguments.at(1)->span, "matrix rows must be a compile-time constant integer");
+            error(ctx, syntax.arguments.at(1)->span, "matrix rows must be a compile-time constant integer");
             return TypeId::Error;
         }
 
@@ -874,14 +894,14 @@ namespace ionsl
 
         if (rows < 1 || rows > 4)
         {
-            error(syntax.arguments.at(1)->span, "invalid matrix rows ({}), rows must be between 1 and 4", rows);
+            error(ctx, syntax.arguments.at(1)->span, "invalid matrix rows ({}), rows must be between 1 and 4", rows);
             return TypeId::Error;
         }
 
         const auto columnsRes = m_evaluator.evaluate(*syntax.arguments.at(2)->as<TypeArgumentValue>()->expression);
         if(!columnsRes || !std::holds_alternative<ConstantInt>(*columnsRes))
         {
-            error(syntax.arguments.at(2)->span, "matrix columns must be a compile-time constant integer");
+            error(ctx, syntax.arguments.at(2)->span, "matrix columns must be a compile-time constant integer");
             return TypeId::Error;
         }
 
@@ -889,7 +909,7 @@ namespace ionsl
 
         if (columns < 2 || columns > 4)
         {
-            error(syntax.arguments.at(2)->span, "invalid matrix columns ({}), columns must be between 2 and 4", columns);
+            error(ctx, syntax.arguments.at(2)->span, "invalid matrix columns ({}), columns must be between 2 and 4", columns);
             return TypeId::Error;
         }
 
@@ -905,25 +925,21 @@ namespace ionsl
             return syntax.resolvedType = m_typeSystem.types().getGenericMatrixType(elementType, rows, columns);
         }
 
-        error(syntax.span, "matrix element type must be a scalar type");
+        error(ctx, syntax.span, "matrix element type must be a scalar type");
         return TypeId::Error;
     }
 
     TypeId SemanticAnalyzer::resolveNamedType(NamedTypeSyntax &syntax, const SemaContext& ctx)
     {
         auto candidates = find(syntax.name, ctx);
-        if (candidates.empty())
-        {
-            find(syntax.name, ctx);
-        }
 
         for(const DeclId id : candidates)
         {
             // TODO make sure type matches full signature for generics
             Declaration* decl = m_declTable.get(id);
-            if(decl->is<StructDecl>())
+            if(const auto* structure = decl->as<StructDecl>())
             {
-                return syntax.resolvedType = m_typeSystem.types().getStructType(decl->id);
+                return resolveStructType(syntax, *structure, ctx);
             }
             if(decl->is<InterfaceDecl>())
             {
@@ -952,15 +968,53 @@ namespace ionsl
 
         }
 
-        error(syntax.span, "unknown type '{}'", syntax.name.string(m_symbols));
+        error(ctx, syntax.span, "unknown type '{}'", syntax.name.string(m_symbols));
         return TypeId::Error;
+    }
+
+    TypeId SemanticAnalyzer::resolveStructType(NamedTypeSyntax &syntax, const StructDecl &structure, const SemaContext &ctx)
+    {
+        if (syntax.arguments.empty())
+            return syntax.resolvedType = m_typeSystem.types().getStructType(structure.id);
+
+        std::vector<TypeId> genericArgTypes{};
+        genericArgTypes.reserve(syntax.arguments.size());
+        std::unordered_map<DeclId, TypeId> typeSubstitutions{};
+
+        for(size_t i = 0; i < structure.genericParams.size(); ++i)
+        {
+            GenericParam* param = structure.genericParams[i];
+            TypeArgument* arg = syntax.arguments[i];
+
+            if(const auto* typeParam = param->as<TypeGenericParam>())
+            {
+                const auto* typeArg = arg->as<TypeArgumentType>();
+
+                if(!typeArg)
+                {
+                    // TODO diagnostics
+                    continue;
+                }
+
+                genericArgTypes.push_back(resolveType(*typeArg->type, ctx));
+                typeSubstitutions[typeParam->id] = typeArg->type->resolvedType;
+            }else
+            {
+                // TODO
+            }
+        }
+
+        auto genericCtx = ctx.withSubs(typeSubstitutions);
+
+        const auto* concreteStruct = instantiateStruct(structure, genericArgTypes, genericCtx);
+        return syntax.resolvedType = m_typeSystem.types().getStructType(concreteStruct->id);
     }
 
     TypeId SemanticAnalyzer::resolveAliasType(NamedTypeSyntax& syntax, const AliasDecl& alias, const SemaContext& ctx)
     {
         if (alias.genericParams.size() != syntax.arguments.size())
         {
-            error(syntax.span, "type alias '{}' expects {} arguments, but {} were provided",
+            error(ctx, syntax.span, "type alias '{}' expects {} arguments, but {} were provided",
                   m_symbols.get(alias.name),
                   alias.genericParams.size(),
                   syntax.arguments.size());
@@ -1019,18 +1073,37 @@ namespace ionsl
             const auto sizeRes = m_evaluator.evaluate(*syntax.size);
             if(!sizeRes || !std::holds_alternative<ConstantInt>(*sizeRes))
             {
-                error(syntax.size->span, "array size must be a compile-time constant integer");
+                error(ctx, syntax.size->span, "array size must be a compile-time constant integer");
                 return TypeId::Error;
             }
             size = std::get<ConstantInt>(*sizeRes).value;
             if(*size < 1)
             {
-                error(syntax.size->span, "array size must be a non-zero positive integer");
+                error(ctx, syntax.size->span, "array size must be a non-zero positive integer");
                 return TypeId::Error;
             }
         }
 
         return syntax.resolvedType = m_typeSystem.types().getArrayType(syntax.elementType->resolvedType, size);
+    }
+
+    StructDecl * SemanticAnalyzer::instantiateStruct(const StructDecl &genericStruct, const std::vector<TypeId> &typeArgs, const SemaContext &ctx)
+    {
+        const size_t key = hashGenericInst(genericStruct.id, typeArgs, genericStruct.name);
+        if (const auto it = m_structInstCache.find(key); it != m_structInstCache.end())
+            return it->second;
+
+        StructDecl* concreteStruct = genericStruct.clone(m_module.arena());
+        concreteStruct->id = m_declAllocator.allocate();
+        concreteStruct->genericParams.clear();
+
+        m_structInstCache.emplace(key, concreteStruct);
+        m_module.structInstances().push_back(concreteStruct);
+
+        checkStructDeclSignature(*concreteStruct, ctx);
+        checkStructDecl(*concreteStruct, ctx);
+
+        return concreteStruct;
     }
 
 

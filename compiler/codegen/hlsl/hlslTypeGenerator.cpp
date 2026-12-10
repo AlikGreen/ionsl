@@ -19,7 +19,7 @@ namespace ionsl
         else if(const auto enumeration = info.as<EnumType>())
             genEnumType(*enumeration);
         else if(const auto array = info.as<ArrayType>())
-            genArrayType(*array);
+            genType(array->elementType);
     }
 
     void HlslGenerator::genVectorType(VectorType &type)
@@ -139,12 +139,19 @@ namespace ionsl
         m_writer.writeSymbol(decl->as<StructDecl>()->name);
     }
 
-    void HlslGenerator::genArrayType(ArrayType &type)
+
+    void HlslGenerator::genArraySuffix(TypeId type)
     {
-        genType(type.elementType);
-        m_writer.write("[");
-        if (type.size.has_value())
-            m_writer.write("{}", *type.size);
-        m_writer.write("]");
+        TypeInfo info = m_typeTable.getInfo(type);
+
+        if (const auto array = info.as<ArrayType>())
+        {
+            m_writer.write("[");
+            if (array->size.has_value())
+                m_writer.write("{}", *array->size);
+            m_writer.write("]");
+
+            genArraySuffix(array->elementType);
+        }
     }
 }

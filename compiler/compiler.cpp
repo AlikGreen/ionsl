@@ -46,6 +46,9 @@ namespace ionsl
         };
 
         m_stdlib = parse(desc);
+
+        for (const auto& log : m_stdlib.diagnostics().logs())
+            std::cout << log.formatMessage() << std::endl;
     }
 
     Module Compiler::parse(const ParseDescription& desc)

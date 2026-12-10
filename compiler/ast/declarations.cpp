@@ -15,6 +15,7 @@ namespace ionsl
         decl->span = span;
         decl->id = id;
         decl->attributes = attributes->clone(arena);
+        decl->modifiers = modifiers;
 
         if(initializer)
             decl->initializer = initializer->clone(arena);
@@ -45,6 +46,7 @@ namespace ionsl
         decl->span = span;
         decl->id = id;
         decl->attributes = attributes->clone(arena);
+        decl->modifiers = modifiers;
         decl->name = name;
         decl->scope = scope;
 
@@ -109,7 +111,9 @@ namespace ionsl
         decl->span = span;
         decl->id = id;
         decl->attributes = attributes->clone(arena);
+        decl->modifiers = modifiers;
         decl->name = name;
+        decl->representation = representation;
         decl->scope = scope;
 
         for(const auto* method : methods)

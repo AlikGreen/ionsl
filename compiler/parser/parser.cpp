@@ -153,6 +153,19 @@ namespace ionsl
         return arg;
     }
 
+    void Parser::parseModifiers()
+    {
+        if (match(TokenKind::KwPrivate))
+            m_pendingModifiers.access = AccessModifier::Private;
+    }
+
+    Modifiers Parser::takeModifiers()
+    {
+        Modifiers mods = m_pendingModifiers;
+        m_pendingModifiers = Modifiers{};
+        return mods;
+    }
+
     ParserState Parser::saveState() const
     {
         return {

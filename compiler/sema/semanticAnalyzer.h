@@ -38,10 +38,9 @@ private:
     DeclTable m_declTable;
     ConstantEvaluator m_evaluator;
     GlobalScope m_globalScope;
-    bool m_speculative = false;
     std::vector<EntrypointSpecialization> m_specializations{};
-    std::vector<Declaration*> m_pendingTopLevelDecls{};
     std::unordered_map<size_t, FunctionDecl*> m_funcInstCache;
+    std::unordered_map<size_t, StructDecl*> m_structInstCache;
     std::unordered_map<size_t, TypeId> m_aliasInstCache;
 
     TypeId checkExpression(Expression*& expression, const SemaContext& ctx);
@@ -65,7 +64,7 @@ private:
 
     void checkDeclaration(Declaration& declaration, const SemaContext& ctx);
     void checkFunctionDecl(const FunctionDecl& declaration, const SemaContext& ctx);
-    void checkStructDecl(const StructDecl& declaration, const SemaContext& ctx);
+    void checkStructDecl(StructDecl& declaration, const SemaContext& ctx);
     void checkInterfaceDecl(const InterfaceDecl& declaration, const SemaContext& ctx);
     void checkValueDecl(ValueDecl& declaration, const SemaContext& ctx);
     void checkEnumDecl(EnumDecl& declaration, const SemaContext& ctx);
@@ -74,8 +73,10 @@ private:
 
     void checkDeclarationSignature(Declaration& declaration, const SemaContext& ctx);
     void checkFunctionDeclSignature(FunctionDecl& declaration, const SemaContext& ctx);
-    void checkStructDeclSignature(const StructDecl& declaration, const SemaContext& ctx);
+    void checkStructDeclSignature(StructDecl& declaration, const SemaContext& ctx);
     void checkInterfaceDeclSignature(const InterfaceDecl& declaration, const SemaContext& ctx);
+
+    void checkStructFields(Declaration& declaration, const SemaContext& ctx);
 
     void checkAttribute(Attribute& attribute, const SemaContext &ctx);
 
@@ -85,9 +86,11 @@ private:
     TypeId resolveVectorType(NamedTypeSyntax& syntax, const SemaContext& ctx);
     TypeId resolveMatrixType(NamedTypeSyntax& syntax, const SemaContext& ctx);
     TypeId resolveNamedType(NamedTypeSyntax& syntax, const SemaContext& ctx);
+    TypeId resolveStructType(NamedTypeSyntax& syntax, const StructDecl& structure, const SemaContext& ctx);
     TypeId resolveAliasType(NamedTypeSyntax& syntax, const AliasDecl& alias, const SemaContext& ctx);
     TypeId resolveArrayType(ArrayTypeSyntax& syntax, const SemaContext& ctx);
 
+    StructDecl* instantiateStruct(const StructDecl& genericStruct, const std::vector<TypeId> &typeArgs, const SemaContext& ctx);
     FunctionDecl* instantiateFunction(const FunctionDecl& genericFunction, const SemaContext& ctx, SymbolId newName = SymbolId::Invalid);
 
     std::vector<DeclId> findInScopeChain(SymbolId name, ScopeId scope) const;
@@ -110,9 +113,9 @@ private:
     uint8_t componentIndex(char c);
 
     template<typename... Args>
-    void error(SourceSpan span, std::format_string<Args...> fmt, Args&&... args)
+    void error(SemaContext ctx, SourceSpan span, std::format_string<Args...> fmt, Args&&... args)
     {
-        if (!m_speculative)
+        if (!ctx.speculative)
             m_module.diagnostics().error(span, fmt, std::forward<Args>(args)...);
     }
 };

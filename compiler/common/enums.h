@@ -110,4 +110,30 @@ enum class UnaryOp : uint8_t
     PostIncrement,
     PostDecrement
 };
+
+enum class AccessModifier : uint8_t
+{
+    None,
+    Private,
+    Public,
+};
+
+enum class MutabilityModifier : uint8_t
+{
+    None,
+    Mutable,
+    Const,
+};
+
+
+struct Modifiers
+{
+    AccessModifier access = AccessModifier::None;
+    MutabilityModifier mutability = MutabilityModifier::None;
+};
+
+enum class Representation
+{
+    Default, Transparent
+};
 }

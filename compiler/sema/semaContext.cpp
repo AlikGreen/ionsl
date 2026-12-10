@@ -2,6 +2,11 @@
 
 namespace ionsl
 {
+    SemaContext SemaContext::asSpeculative() const
+    {
+        auto c = *this; c.speculative = true; return c;
+    }
+
     SemaContext SemaContext::withScope(const ScopeId s) const
     {
         auto c = *this; c.scope = s; return c;

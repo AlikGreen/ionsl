@@ -253,6 +253,8 @@ namespace ionsl
             case BinaryOp::Subtract:
             case BinaryOp::Multiply:
             case BinaryOp::Divide:
+            case BinaryOp::MulAssign:
+            case BinaryOp::DivAssign:
             case BinaryOp::Modulo:
             {
                 if (const auto commonType = findCommonType(left, right))
@@ -279,19 +281,19 @@ namespace ionsl
                     }
                 }
 
-                if (leftVec && rightInfo.is<PrimitiveType>())
+                if (leftVec && rightInfo.is<PrimitiveType>() && (op == BinaryOp::Multiply || op == BinaryOp::Divide || op == BinaryOp::MulAssign || op == BinaryOp::DivAssign))
                 {
                     const TypeId leftScalar = m_types.getPrimitiveType(leftVec->scalarType);
                     if (const auto commonScalar = findCommonType(leftScalar, right))
                     {
                         const auto scalarKind = m_types.getInfo(*commonScalar).as<PrimitiveType>()->kind;
                         const TypeId resVec   = m_types.getVectorType(scalarKind, leftVec->dimension);
-                        // In HLSL, vector * scalar is native; both sides keep their types
+
                         return BinaryTypeResult{ resVec, *commonScalar, resVec };
                     }
                 }
 
-                if (leftInfo.is<PrimitiveType>() && rightVec)
+                if (leftInfo.is<PrimitiveType>() && rightVec && (op == BinaryOp::Multiply || op == BinaryOp::Divide || op == BinaryOp::MulAssign || op == BinaryOp::DivAssign))
                 {
                     const TypeId rightScalar = m_types.getPrimitiveType(rightVec->scalarType);
                     if (const auto commonScalar = findCommonType(left, rightScalar))
@@ -348,8 +350,6 @@ namespace ionsl
             // TODO check left and right are numbers
             case BinaryOp::AddAssign:
             case BinaryOp::SubAssign:
-            case BinaryOp::MulAssign:
-            case BinaryOp::DivAssign:
             case BinaryOp::ModuloAssign:
             {
                 if(!conversionCost(right, left))

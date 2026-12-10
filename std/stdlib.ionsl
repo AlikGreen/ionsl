@@ -1,6 +1,6 @@
 // --- ATTRIBUTES ---
 
-attribute hlsl(expr : string = "");
+attribute hlsl(expr : string = "", body : string = "");
 
 // parameter builtin attributes
 attribute sv_position();
@@ -16,6 +16,9 @@ attribute shader(shaderType : string);
 
 attribute binding(index : u32, space : u32 = 0u);
 attribute access(access : string);
+
+// TODO attribute repr(kind : Repr);
+attribute repr(kind : string);
 
 // --- TYPE ALIASES ---
 
@@ -42,6 +45,16 @@ fn normalize(val : vec3f) -> vec3f;
 [[hlsl(expr = "dot($left, $right)")]]
 fn dot(left : vec3f, right : vec3f) -> f32;
 
+[[hlsl(expr = "abs($val)")]]
+fn abs(val : f32) -> f32;
+
+// TODO use templates once expression parameters are added
+[[hlsl(expr = "abs($val)")]]
+fn abs(val : vec2f) -> vec2f;
+
+[[hlsl(expr = "abs($val)")]]
+fn abs(val : vec3f) -> vec3f;
+
 [[hlsl(expr = "max($left, $right)")]]
 fn max(left : f32, right : f32) -> f32;
 
@@ -52,7 +65,19 @@ fn mul(mat : mat4f, vec : vec4f) -> vec4f;
 fn pow(base : f32, power : f32) -> f32;
 
 [[hlsl(expr = "clamp($value, $min, $max)")]]
+fn clamp(value : f32, min : f32, max : f32) -> f32;
+
+[[hlsl(expr = "clamp($value, $min, $max)")]]
+fn clamp(value : vec3f, min : f32, max : f32) -> vec3f;
+
+[[hlsl(expr = "clamp($value, $min, $max)")]]
 fn clamp(value : vec3f, min : vec3f, max : vec3f) -> vec3f;
+
+[[hlsl(expr = "transpose($mat)")]]
+fn transpose(mat : mat3f) -> mat3f;
+
+[[hlsl(expr = "transpose($mat)")]]
+fn transpose(mat : mat4f) -> mat4f;
 
 // --- TYPES ---
 
@@ -68,4 +93,65 @@ struct Texture2D::<T>
 {
     [[hlsl(expr = "$this.Sample($sampler, $uv)")]]
     fn sample(sampler : Sampler, uv : vec2f) -> T;
+}
+
+// T should be required to be a numerical or integer type
+// [[intrinsic("atomic")]]
+[[hlsl]]
+// TODO [[repr(transparent)]]
+[[repr("transparent")]]
+struct Atomic::<T>
+{
+    private value : T;
+
+    [[hlsl(expr = "InterlockedExchange($this, $value)")]]
+    fn store(value : T);
+
+    [[hlsl(body = "$T result; InterlockedOr($this, 0, result); return result;")]]
+    fn load() -> T;
+
+    [[hlsl(body = "$T result; InterlockedExchange($this, $value, result); return result;")]]
+    fn exchange(value : T) -> T;
+
+    [[hlsl(expr = "InterlockedCompareExchange($this, $expected, $desired)")]]
+    fn compareExchange(expected : T, desired : T) -> T;
+
+    [[hlsl(expr = "InterlockedExchange($this, $value)")]]
+    fn store(value : T);
+
+    [[hlsl(expr = "InterlockedAdd($this, $value)")]]
+    fn add(value : T);
+
+    [[hlsl(body = "$T result; InterlockedAdd($this, $value, result); return result;")]]
+    fn fetchAdd(value : T) -> T;
+
+    [[hlsl(expr = "InterlockedAnd($this, $value)")]]
+    fn and(value : T);
+
+    [[hlsl(body = "$T result; InterlockedAnd($this, $value, result); return result;")]]
+    fn fetchAnd(value : T) -> T;
+
+    [[hlsl(expr = "InterlockedOr($this, $value)")]]
+    fn or(value : T);
+
+    [[hlsl(body = "$T result; InterlockedOr($this, $value, result); return result; ")]]
+    fn fetchOr(value : T) -> T;
+
+    [[hlsl(expr = "InterlockedXor($this, $value)")]]
+    fn xor(value : T);
+
+    [[hlsl(body = "$T result; InterlockedXor($this, $value, result); return result;")]]
+    fn fetchXor(value : T) -> T;
+
+    [[hlsl(expr = "InterlockedMin($this, $value)")]]
+    fn min(value : T);
+
+    [[hlsl(body = "$T result; InterlockedMin($this, $value, result); return result;")]]
+    fn fetchMin(value : T) -> T;
+
+    [[hlsl(expr = "InterlockedMax($this, $value)")]]
+    fn max(value : T);
+
+    [[hlsl(body = "$T result; InterlockedMax($this, $value, result); return result;")]]
+    fn fetchMax(value : T) -> T;
 }

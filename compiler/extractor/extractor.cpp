@@ -149,8 +149,8 @@ namespace ionsl
         }
         else
         {
-            const int64_t indexArg = static_cast<int64_t>(std::get<ConstantInt>(*bindingAttrib->getArg("index", m_symbols)->value).value);
-            space = std::get<ConstantInt>(*bindingAttrib->getArg("space", m_symbols)->value).value;
+            const int64_t indexArg = static_cast<int64_t>(std::get<ConstantInt>(*bindingAttrib->findArg("index", m_symbols)->value).value);
+            space = std::get<ConstantInt>(*bindingAttrib->findArg("space", m_symbols)->value).value;
             if (indexArg == -1)
             {
                 index = nextBindingIndex(space);
@@ -167,7 +167,7 @@ namespace ionsl
         const auto accessAttrib = param.attributes->find("access", m_symbols);
         if (accessAttrib)
         {
-            const std::string accessStr = std::get<std::string>(*accessAttrib->getArg("access", m_symbols)->value);
+            const std::string accessStr = std::get<std::string>(*accessAttrib->findArg("access", m_symbols)->value);
             if (accessStr == "read-write")
                 access = ResourceAccess::ReadWrite;
         }

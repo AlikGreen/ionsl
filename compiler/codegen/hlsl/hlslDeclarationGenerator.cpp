@@ -13,7 +13,7 @@ namespace ionsl
         else if(const auto interfaceDecl = decl.as<InterfaceDecl>())
             genInterfaceDecl(*interfaceDecl);
         else if(const auto structDecl = decl.as<StructDecl>())
-            genStructDecl(*structDecl);
+            emitted = genStructDecl(*structDecl);
         else if(const auto valDecl = decl.as<ValueDecl>())
             genVarDecl(*valDecl);
         else if(const auto enumDecl = decl.as<EnumDecl>())
@@ -35,9 +35,9 @@ namespace ionsl
 
         if (auto threadCount = decl.attributes->find("numthreads", m_symbols))
         {
-            uint64_t threadsX = std::get_if<ConstantInt>(&threadCount->getArg("x", m_symbols)->value.value())->value;
-            uint64_t threadsY = std::get_if<ConstantInt>(&threadCount->getArg("y", m_symbols)->value.value())->value;
-            uint64_t threadsZ = std::get_if<ConstantInt>(&threadCount->getArg("z", m_symbols)->value.value())->value;
+            uint64_t threadsX = std::get_if<ConstantInt>(&threadCount->findArg("x", m_symbols)->value.value())->value;
+            uint64_t threadsY = std::get_if<ConstantInt>(&threadCount->findArg("y", m_symbols)->value.value())->value;
+            uint64_t threadsZ = std::get_if<ConstantInt>(&threadCount->findArg("z", m_symbols)->value.value())->value;
 
             m_writer.write("[numthreads({}, {}, {})]\n", threadsX, threadsY, threadsZ);
         }
@@ -81,8 +81,17 @@ namespace ionsl
         return true;
     }
 
-    void HlslGenerator::genStructDecl(const StructDecl &decl)
+    bool HlslGenerator::genStructDecl(const StructDecl &decl)
     {
+        if(!decl.genericParams.empty() || (decl.attributes && decl.attributes->contains("hlsl", m_symbols)))
+            return false;
+
+        if (decl.representation == Representation::Transparent)
+        {
+            genType(decl.fields.at(0)->type->resolvedType);
+            return true;
+        }
+
         for(auto interface : decl.resolvedInterfaces)
         {
             m_writer.write("// Implements interface '");
@@ -97,9 +106,7 @@ namespace ionsl
 
         for(const auto field : decl.fields)
         {
-            genType(field->type->resolvedType);
-            m_writer.space();
-            m_writer.writeSymbol(field->name);
+            genVarDeclHeader(*field);
             m_writer.write(";");
 
             if(field->initializer)
@@ -113,13 +120,14 @@ namespace ionsl
 
         for(const auto method : decl.methods)
         {
-            genFunctionDecl(*method);
-            m_writer.newline();
+            if (genFunctionDecl(*method))
+                m_writer.newline();
         }
 
         m_writer.unindent();
         m_writer.writeLine("};");
 
+        return true;
     }
 
     void HlslGenerator::genInterfaceDecl(const InterfaceDecl &decl)
@@ -134,6 +142,7 @@ namespace ionsl
         genType(decl.type->resolvedType);
         m_writer.space();
         m_writer.writeSymbol(decl.name);
+        genArraySuffix(decl.type->resolvedType);
 
         if(decl.initializer)
         {

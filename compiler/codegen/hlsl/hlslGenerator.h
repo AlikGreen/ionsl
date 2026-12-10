@@ -20,7 +20,7 @@ private:
 
     void genDecl(const Declaration& decl);
     bool genFunctionDecl(const FunctionDecl& decl);
-    void genStructDecl(const StructDecl& decl);
+    bool genStructDecl(const StructDecl& decl);
     void genInterfaceDecl(const InterfaceDecl& decl);
     void genVarDeclHeader(const ValueDecl& decl);
     void genVarDecl(const ValueDecl& decl);
@@ -44,7 +44,7 @@ private:
     void genPrimitiveType(PrimitiveKind kind);
     void genEnumType(EnumType& type);
     void genStructType(StructType& type);
-    void genArrayType(ArrayType& type);
+    void genArraySuffix(TypeId type);
 
     void genExpr(Expression& expr, bool addParens = false);
     void genBinaryExpr(const BinaryExpr& expr, bool addParens = false);

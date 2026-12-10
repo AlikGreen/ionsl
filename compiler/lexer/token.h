@@ -20,7 +20,7 @@ enum class TokenKind
     KwStruct, KwTrue, KwFalse, KwElse, KwBreak, KwContinue,
     KwFunction, KwVar, KwIf, KwWhile, KwFor, KwReturn, KwMut,
     KwInterface, KwType, KwOperator, KwPrefix, KwPostfix,
-    KwCast, KwEnum, KwAttribute, KwImport,
+    KwCast, KwEnum, KwAttribute, KwImport, KwPrivate,
     EndOfFile, Unknown
 };
 
@@ -117,6 +117,7 @@ constexpr std::string_view tokenKindDisplayName(const TokenKind kind)
         case TokenKind::KwEnum:                 return "'enum'";
         case TokenKind::KwAttribute:            return "'attribute'";
         case TokenKind::KwImport:               return "'import'";
+        case TokenKind::KwPrivate:              return "'private'";
 
         case TokenKind::EndOfFile:               return "end of file";
         case TokenKind::Unknown:                 return "an unknown token";

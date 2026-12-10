@@ -32,7 +32,7 @@ class ValueDecl  final : public Declaration
 public:
     TypeSyntax* type{};
     Expression* initializer{};
-    // TODO modifiers eg mutable
+    Modifiers modifiers{};
 
     ValueDecl* clone(Arena &arena) const override;
 };
@@ -53,6 +53,7 @@ public:
     std::vector<GenericParam*> genericParams;
     ScopeId scope = ScopeId::Error;
     BlockStmt* body;
+    Modifiers modifiers{};
 
     FunctionDecl* clone(Arena &arena) const override;
 };
@@ -81,6 +82,8 @@ class StructDecl final : public Declaration
 {
 public:
     ScopeId scope;
+    Modifiers modifiers{};
+    Representation representation;
     std::vector<TypeId> resolvedInterfaces;
     std::vector<TypeSyntax*> interfaces;
 

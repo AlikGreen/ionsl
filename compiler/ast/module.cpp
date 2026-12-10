@@ -31,9 +31,10 @@ namespace ionsl
     std::vector<Declaration *> Module::allDeclarations() const
     {
         std::vector<Declaration*> out;
-        out.reserve(m_declarations.size() + m_functionInstances.size());
+        out.reserve(m_declarations.size() + m_functionInstances.size() + m_structInstances.size());
         out.insert(out.end(), m_declarations.begin(), m_declarations.end());
         out.insert(out.end(), m_functionInstances.begin(), m_functionInstances.end());
+        out.insert(out.end(), m_structInstances.begin(), m_structInstances.end());
         return out;
     }
 
@@ -49,7 +50,7 @@ namespace ionsl
         return std::nullopt;
     }
 
-    std::optional<TypeId> Module::findType(const std::string &name) const
+    std::optional<TypeId> Module::findType(const std::string &name)
     {
         // FIXME PLEASE
         auto tokens = Lexer::tokenize(name, "");
@@ -60,9 +61,12 @@ namespace ionsl
 
         GlobalScope globalScope{*this};
 
-        Module m{*m_compiler, "", ""};
         DeclAllocator d{};
-        SemanticAnalyzer analyzer{m, m_compiler->m_symbolTable, m_compiler->m_typeSystem, m_compiler->m_scopeTable, d};
-        return analyzer.resolveType(*type, SemaContext{});
+        SemanticAnalyzer analyzer{*this, m_compiler->m_symbolTable, m_compiler->m_typeSystem, m_compiler->m_scopeTable, d};
+        auto id = analyzer.resolveType(*type, SemaContext{}.asSpeculative());
+        if (id == TypeId::Error)
+            return std::nullopt;
+
+        return id;
     }
 }

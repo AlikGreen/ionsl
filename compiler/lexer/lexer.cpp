@@ -18,7 +18,8 @@ namespace ionsl
         { "type", TokenKind::KwType }, { "operator", TokenKind::KwOperator },
         { "cast", TokenKind::KwCast }, { "prefix", TokenKind::KwPrefix },
         { "postfix", TokenKind::KwPostfix }, { "enum", TokenKind::KwEnum },
-        { "attribute", TokenKind::KwAttribute }, { "import", TokenKind::KwImport }
+        { "attribute", TokenKind::KwAttribute }, { "import", TokenKind::KwImport },
+        { "private", TokenKind::KwPrivate }
     };
 
     static const std::unordered_map<std::string_view, TokenKind> symbols

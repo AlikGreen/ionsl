@@ -44,6 +44,7 @@ private:
 
     ScopeId m_currentScope{};
     Attributes* m_pendingAttributes;
+    Modifiers m_pendingModifiers{};
 
     Declaration*   parseDeclaration();
     ImportDecl*    parseImportDecl();
@@ -93,9 +94,12 @@ private:
     QualifiedName parseName();
     ConstantValue parseLiteral();
 
+    AttributeArg* parseAttribArg();
     void          parseAttributes();
     Attributes*   takeAttributes();
-    AttributeArg* parseAttribArg();
+
+    void parseModifiers();
+    Modifiers  takeModifiers();
 
     static std::optional<std::pair<uint32_t, uint32_t>> getBindingPower(TokenKind kind);
 

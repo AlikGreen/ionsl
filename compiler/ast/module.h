@@ -14,6 +14,7 @@
 namespace ionsl
 {
     class FunctionDecl;
+    class StructDecl;
     class Compiler;
 class Declaration;
 
@@ -41,6 +42,9 @@ public:
     [[nodiscard]] const std::vector<FunctionDecl*>& functionInstances() const { return m_functionInstances; }
     std::vector<FunctionDecl*>& functionInstances() { return m_functionInstances; }
 
+    [[nodiscard]] const std::vector<StructDecl*>& structInstances() const { return m_structInstances; }
+    std::vector<StructDecl*>& structInstances() { return m_structInstances; }
+
     std::vector<Declaration*> allDeclarations() const;
 
     [[nodiscard]] Arena& arena() const { return *m_arena; }
@@ -51,7 +55,7 @@ public:
     [[nodiscard]] std::optional<DeclId> findEntryPoint(const std::string &name) const;
 
     // WARNING this is a very bad function and should not be run often
-    [[nodiscard]] std::optional<TypeId> findType(const std::string &name) const; // FIXME
+    [[nodiscard]] std::optional<TypeId> findType(const std::string &name); // FIXME
 private:
     std::string m_name;
     std::filesystem::path m_path;
@@ -60,6 +64,7 @@ private:
 
     std::vector<Declaration*> m_declarations;
     std::vector<FunctionDecl*> m_functionInstances;
+    std::vector<StructDecl*> m_structInstances;
 
     Compiler* m_compiler{};
 
