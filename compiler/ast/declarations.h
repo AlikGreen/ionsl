@@ -93,6 +93,7 @@ public:
     std::vector<FunctionDecl*> methods;
 
     [[nodiscard]] ValueDecl* findField(SymbolId name) const;
+    [[nodiscard]] FunctionDecl* findMethod(SymbolId name) const;
     StructDecl* clone(Arena &arena) const override;
 };
 

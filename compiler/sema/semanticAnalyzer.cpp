@@ -111,32 +111,38 @@ namespace ionsl
 
     TypeId SemanticAnalyzer::checkCallExpr(Expression*& slot, CallExpr &expression, const SemaContext& ctx)
     {
-        auto* identifier = expression.callee->as<IdentifierExpr>();
-        if(!identifier)
-            return TypeId::Error; // TODO check non identifier call
-
-        auto* typeSyntax = m_module.arena().create<NamedTypeSyntax>();
-        typeSyntax->name = identifier->name;
-        typeSyntax->span = identifier->span;
-        typeSyntax->arguments = expression.genericArgs;
-
-        for(const auto arg : expression.genericArgs)
-            resolveTypeArg(*arg, ctx);
-
-        if(resolveType(*typeSyntax, ctx.asSpeculative()) != TypeId::Error)
+        if (auto* identifier = expression.callee->as<IdentifierExpr>())
         {
-            auto* construct = m_module.arena().create<ConstructExpr>();
-            construct->type = typeSyntax;
-            construct->args = expression.args;
-            construct->span = expression.span;
-            slot = construct;
-            return typeSyntax->resolvedType;
+            auto* typeSyntax = m_module.arena().create<NamedTypeSyntax>();
+            typeSyntax->name = identifier->name;
+            typeSyntax->span = identifier->span;
+            typeSyntax->arguments = expression.genericArgs;
+
+            for(const auto arg : expression.genericArgs)
+                resolveTypeArg(*arg, ctx);
+
+            if(resolveType(*typeSyntax, ctx.asSpeculative()) != TypeId::Error)
+            {
+                auto* construct = m_module.arena().create<ConstructExpr>();
+                construct->type = typeSyntax;
+                construct->args = expression.args;
+                construct->span = expression.span;
+                slot = construct;
+                return typeSyntax->resolvedType;
+            }
+
+            // TODO check non identifier calls eg
+            // var func = () -> { return 2; };
+            // var x = func()
+            return checkIdentifierCall(expression, *identifier, ctx);
         }
 
-        // TODO check non identifier calls eg
-        // var func = () -> { return 2; };
-        // var x = func()
-        return checkIdentifierCall(expression, *identifier, ctx);
+        if (auto* fieldAccess = expression.callee->as<FieldAccessExpr>())
+        {
+            return checkMethodCall(expression, *fieldAccess, ctx);
+        }
+
+        return TypeId::Error;
     }
 
     TypeId SemanticAnalyzer::checkIdentifierCall(CallExpr& expression, IdentifierExpr& identifier, const SemaContext& ctx)
@@ -233,9 +239,24 @@ namespace ionsl
 
         // TODO methods and variables
 
-        m_module.diagnostics().error(expression.span, "no matching function for call to '{}'", identifier.name.string(m_symbols));
+        error(ctx, expression.span, "no matching function for call to '{}'", identifier.name.string(m_symbols));
 
         return TypeId::Error;
+    }
+
+    TypeId SemanticAnalyzer::checkMethodCall(CallExpr &expression, FieldAccessExpr &fieldAccess, const SemaContext &ctx)
+    {
+        checkFieldAccessExpr(expression.callee, fieldAccess, ctx);
+
+        auto functionDecl = m_declTable.get(fieldAccess.member)->as<FunctionDecl>();
+        if (!functionDecl)
+        {
+            // TODO print the object called on too
+            error(ctx, expression.span, "no matching method for call to '{}'", m_symbols.get(fieldAccess.memberName));
+            return TypeId::Error;
+        }
+
+        return functionDecl->returnType->resolvedType;
     }
 
     TypeId SemanticAnalyzer::checkIdentifierExpr(IdentifierExpr &expression, const SemaContext& ctx)
@@ -389,18 +410,25 @@ namespace ionsl
         {
             const StructDecl* structDecl = m_declTable.get(structType->declId)->as<StructDecl>();
             // TODO methods
-            const ValueDecl* field = structDecl->findField(expression.memberName);
 
-            if (!field)
+            if (ValueDecl* field = structDecl->findField(expression.memberName))
             {
-                error(ctx, expression.span, "struct '{}' has no field named '{}'",
-                      m_symbols.get(structDecl->name),
-                      m_symbols.get(expression.memberName));
-                return TypeId::Error;
+                expression.member = field->id;
+                expression.resultType = field->type->resolvedType;
+                return expression.resultType;
             }
 
-            expression.resultType = field->type->resolvedType;
-            return expression.resultType;
+            if (FunctionDecl* method = structDecl->findMethod(expression.memberName))
+            {
+                expression.member = method->id;
+                expression.resultType = method->returnType->resolvedType;
+                return expression.resultType;
+            }
+
+            error(ctx, expression.span, "struct '{}' has no member named '{}'",
+                  m_symbols.get(structDecl->name),
+                  m_symbols.get(expression.memberName));
+            return TypeId::Error;
         }
         if (const auto vectorType = objType.as<VectorType>())
         {

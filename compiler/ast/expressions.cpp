@@ -82,6 +82,7 @@ namespace ionsl
         auto* newExpr = arena.create<FieldAccessExpr>();
         newExpr->span = span;
         newExpr->object = object->clone(arena);
+        newExpr->member = member;
         newExpr->memberName = memberName;
         return newExpr;
     }

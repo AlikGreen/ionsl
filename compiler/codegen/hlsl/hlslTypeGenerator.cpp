@@ -4,25 +4,25 @@
 
 namespace ionsl
 {
-    void HlslGenerator::genType(const TypeId id)
+    void HlslGenerator::genType(const TypeId id, const CodeGenContext& ctx)
     {
         TypeInfo info = m_typeTable.getInfo(id);
 
         if(const auto primitive = info.as<PrimitiveType>())
-            genPrimitiveType(primitive->kind);
+            genPrimitiveType(primitive->kind, ctx);
         else if(const auto vector = info.as<VectorType>())
-            genVectorType(*vector);
+            genVectorType(*vector, ctx);
         else if(const auto matrix = info.as<MatrixType>())
-            genMatrixType(*matrix);
+            genMatrixType(*matrix, ctx);
         else if(const auto structure = info.as<StructType>())
-            genStructType(*structure);
+            genStructType(*structure, ctx);
         else if(const auto enumeration = info.as<EnumType>())
-            genEnumType(*enumeration);
+            genEnumType(*enumeration, ctx);
         else if(const auto array = info.as<ArrayType>())
-            genType(array->elementType);
+            genType(array->elementType, ctx);
     }
 
-    void HlslGenerator::genVectorType(VectorType &type)
+    void HlslGenerator::genVectorType(const VectorType &type, const CodeGenContext& ctx)
     {
         // use the simplified type name if possible
         if (type.scalarType == PrimitiveKind::Float32)
@@ -30,13 +30,13 @@ namespace ionsl
             switch (type.dimension)
             {
                 case 2:
-                    m_writer.write("float2");
+                    ctx.writer().write("float2");
                     return;
                 case 3:
-                    m_writer.write("float3");
+                    ctx.writer().write("float3");
                     return;
                 case 4:
-                    m_writer.write("float4");
+                    ctx.writer().write("float4");
                     return;
                 default:
                     break;
@@ -47,13 +47,13 @@ namespace ionsl
             switch (type.dimension)
             {
                 case 2:
-                    m_writer.write("uint2");
+                    ctx.writer().write("uint2");
                     return;
                 case 3:
-                    m_writer.write("uint3");
+                    ctx.writer().write("uint3");
                     return;
                 case 4:
-                    m_writer.write("uint4");
+                    ctx.writer().write("uint4");
                     return;
                 default:
                     break;
@@ -64,53 +64,53 @@ namespace ionsl
             switch (type.dimension)
             {
                 case 2:
-                    m_writer.write("int2");
+                    ctx.writer().write("int2");
                     return;
                 case 3:
-                    m_writer.write("int3");
+                    ctx.writer().write("int3");
                     return;
                 case 4:
-                    m_writer.write("int4");
+                    ctx.writer().write("int4");
                     return;
                 default:
                     break;
             }
         }
 
-        m_writer.write("vector<");
-        genPrimitiveType(type.scalarType);
-        m_writer.write(", {}>", type.dimension);
+        ctx.writer().write("vector<");
+        genPrimitiveType(type.scalarType, ctx);
+        ctx.writer().write(", {}>", type.dimension);
     }
 
-    void HlslGenerator::genMatrixType(MatrixType &type)
+    void HlslGenerator::genMatrixType(const MatrixType &type, const CodeGenContext& ctx)
     {
         if (type.scalarType == PrimitiveKind::Float32)
         {
             if (type.rows == 4 && type.columns == 4)
             {
-                m_writer.write("float4x4");
+                ctx.writer().write("float4x4");
                 return;
             }
 
             if (type.rows == 3 && type.columns == 3)
             {
-                m_writer.write("float3x3");
+                ctx.writer().write("float3x3");
                 return;
             }
 
             if (type.rows == 2 && type.columns == 2)
             {
-                m_writer.write("float2x2");
+                ctx.writer().write("float2x2");
                 return;
             }
         }
 
-        m_writer.write("matrix<");
-        genPrimitiveType(type.scalarType);
-        m_writer.write(", {}, {}>", type.rows, type.columns);
+        ctx.writer().write("matrix<");
+        genPrimitiveType(type.scalarType, ctx);
+        ctx.writer().write(", {}, {}>", type.rows, type.columns);
     }
 
-    void HlslGenerator::genPrimitiveType(const PrimitiveKind kind)
+    void HlslGenerator::genPrimitiveType(const PrimitiveKind kind, const CodeGenContext& ctx)
     {
         std::unordered_map<PrimitiveKind, std::string> typeNames {
             { PrimitiveKind::Bool, "bool" },
@@ -122,40 +122,40 @@ namespace ionsl
         };
 
         if(const auto it = typeNames.find(kind); it != typeNames.end())
-            m_writer.write(it->second);
+            ctx.writer().write(it->second);
         else
-            m_writer.write("unknown_type");
+            ctx.writer().write("unknown_type");
     }
 
-    void HlslGenerator::genEnumType(EnumType &type)
+    void HlslGenerator::genEnumType(const EnumType &type, const CodeGenContext& ctx)
     {
         auto decl = m_declTable.get(type.declId);
-        m_writer.writeSymbol(decl->as<EnumDecl>()->name);
+        ctx.writer().writeSymbol(decl->as<EnumDecl>()->name);
     }
 
-    void HlslGenerator::genStructType(StructType& type)
+    void HlslGenerator::genStructType(const StructType& type, const CodeGenContext& ctx)
     {
         auto decl = m_declTable.get(type.declId)->as<StructDecl>();
 
         if (decl->representation == Representation::Transparent)
-            genType(decl->fields.at((0))->type->resolvedType); // TODO probably improve this
+            genType(decl->fields.at((0))->type->resolvedType, ctx); // TODO probably improve this
         else
-            m_writer.writeSymbol(decl->name);
+            ctx.writer().writeSymbol(decl->name);
     }
 
 
-    void HlslGenerator::genArraySuffix(TypeId type)
+    void HlslGenerator::genArraySuffix(TypeId type, const CodeGenContext& ctx)
     {
         TypeInfo info = m_typeTable.getInfo(type);
 
         if (const auto array = info.as<ArrayType>())
         {
-            m_writer.write("[");
+            ctx.writer().write("[");
             if (array->size.has_value())
-                m_writer.write("{}", *array->size);
-            m_writer.write("]");
+                ctx.writer().write("{}", *array->size);
+            ctx.writer().write("]");
 
-            genArraySuffix(array->elementType);
+            genArraySuffix(array->elementType, ctx);
         }
     }
 }

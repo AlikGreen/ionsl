@@ -2,101 +2,101 @@
 
 namespace ionsl
 {
-    void HlslGenerator::genStmt(Statement &stmt)
+    void HlslGenerator::genStmt(const Statement &stmt, const CodeGenContext& ctx)
     {
         if(const auto block = stmt.as<BlockStmt>())
-            genBlockStmt(*block);
+            genBlockStmt(*block, ctx);
         else if(const auto expr = stmt.as<ExprStmt>())
-            genExprStmt(*expr);
+            genExprStmt(*expr, ctx);
         else if(const auto decl = stmt.as<DeclStmt>())
-            genDecl(*decl->decl);
+            genDecl(*decl->decl, ctx);
         else if(const auto ifStmt = stmt.as<IfStmt>())
-            genIfStmt(*ifStmt);
+            genIfStmt(*ifStmt, ctx);
         else if(const auto forStmt = stmt.as<ForStmt>())
-            genForStmt(*forStmt);
+            genForStmt(*forStmt, ctx);
         else if(const auto whileStmt = stmt.as<WhileStmt>())
-            genWhileStmt(*whileStmt);
+            genWhileStmt(*whileStmt, ctx);
         else if(const auto returnStmt = stmt.as<ReturnStmt>())
-            genReturnStmt(*returnStmt);
+            genReturnStmt(*returnStmt, ctx);
         else if(const auto breakStmt = stmt.as<BreakStmt>())
-            genBreakStmt(*breakStmt);
+            genBreakStmt(*breakStmt, ctx);
         else if(const auto continueStmt = stmt.as<ContinueStmt>())
-            genContinueStmt(*continueStmt);
+            genContinueStmt(*continueStmt, ctx);
     }
 
-    void HlslGenerator::genExprStmt(ExprStmt &stmt)
+    void HlslGenerator::genExprStmt(const ExprStmt &stmt, const CodeGenContext& ctx)
     {
-        genExpr(*stmt.expr);
-        m_writer.write(";");
-        m_writer.newline();
+        genExpr(*stmt.expr, ctx);
+        ctx.writer().write(";");
+        ctx.writer().newline();
     }
 
-    void HlslGenerator::genBlockStmt(BlockStmt &stmt)
+    void HlslGenerator::genBlockStmt(const BlockStmt &stmt, const CodeGenContext& ctx)
     {
-        m_writer.beginBlock();
+        ctx.writer().beginBlock();
 
         for(const auto s : stmt.statements)
         {
-            genStmt(*s);
+            genStmt(*s, ctx);
         }
 
-        m_writer.endBlock();
+        ctx.writer().endBlock();
     }
 
-    void HlslGenerator::genIfStmt(IfStmt &stmt)
+    void HlslGenerator::genIfStmt(const IfStmt &stmt, const CodeGenContext& ctx)
     {
-        m_writer.write("if(");
-        genExpr(*stmt.condition);
-        m_writer.write(")");
-        genStmt(*stmt.thenBranch);
+        ctx.writer().write("if(");
+        genExpr(*stmt.condition, ctx);
+        ctx.writer().write(")");
+        genStmt(*stmt.thenBranch, ctx);
 
         if(stmt.elseBranch)
         {
-            m_writer.write("else ");
-            genStmt(*stmt.elseBranch);
+            ctx.writer().write("else ");
+            genStmt(*stmt.elseBranch, ctx);
         }
     }
 
-    void HlslGenerator::genWhileStmt(WhileStmt &stmt)
+    void HlslGenerator::genWhileStmt(const WhileStmt &stmt, const CodeGenContext& ctx)
     {
-        m_writer.write("while(");
-        genExpr(*stmt.condition);
-        m_writer.write(")");
-        genBlockStmt(*stmt.body);
+        ctx.writer().write("while(");
+        genExpr(*stmt.condition, ctx);
+        ctx.writer().write(")");
+        genBlockStmt(*stmt.body, ctx);
     }
 
-    void HlslGenerator::genForStmt(ForStmt &stmt)
+    void HlslGenerator::genForStmt(const ForStmt &stmt, const CodeGenContext& ctx)
     {
-        m_writer.write("for(");
-        genForStmtStmt(*stmt.init);
-        m_writer.write("; ");
-        genExpr(*stmt.condition);
-        m_writer.write("; ");
-        genExpr(*stmt.increment);
-        m_writer.write(")");
+        ctx.writer().write("for(");
+        genForStmtStmt(*stmt.init, ctx);
+        ctx.writer().write("; ");
+        genExpr(*stmt.condition, ctx);
+        ctx.writer().write("; ");
+        genExpr(*stmt.increment, ctx);
+        ctx.writer().write(")");
 
-        genBlockStmt(*stmt.body);
+        genBlockStmt(*stmt.body, ctx);
     }
 
-    void HlslGenerator::genReturnStmt(ReturnStmt &stmt)
+    void HlslGenerator::genReturnStmt(const ReturnStmt &stmt, const CodeGenContext& ctx)
     {
-        m_writer.write("return");
+        ctx.writer().write("return");
         if(stmt.expr)
         {
-            m_writer.write(" ");
-            genExpr(*stmt.expr);
+            ctx.writer().write(" ");
+            genExpr(*stmt.expr, ctx);
         }
-        m_writer.write(";");
-        m_writer.newline();
+        ctx.writer().write(";");
+        ctx.writer().newline();
     }
 
-    void HlslGenerator::genBreakStmt(BreakStmt &stmt)
+    void HlslGenerator::genBreakStmt(const BreakStmt &stmt, const CodeGenContext& ctx)
     {
-        m_writer.writeLine("break;");
+        ctx.writer().writeLine("break;");
     }
 
-    void HlslGenerator::genContinueStmt(ContinueStmt &stmt)
+    void HlslGenerator::genContinueStmt(const ContinueStmt &stmt, const CodeGenContext& ctx)
     {
-        m_writer.writeLine("continue;");
+        ctx.writer().writeLine("continue;");
     }
 }

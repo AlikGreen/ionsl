@@ -86,6 +86,7 @@ class FieldAccessExpr final : public Expression
 {
 public:
     Expression* object{};
+    DeclId member{};
     SymbolId memberName = SymbolId::Invalid;
 
     FieldAccessExpr* clone(Arena &arena) const override;

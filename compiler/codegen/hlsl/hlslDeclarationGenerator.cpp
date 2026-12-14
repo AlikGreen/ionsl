@@ -4,31 +4,31 @@
 
 namespace ionsl
 {
-    void HlslGenerator::genDecl(const Declaration &decl)
+    void HlslGenerator::genDecl(const Declaration &decl, const CodeGenContext& ctx)
     {
         bool emitted = true;
 
         if(const auto funcDecl = decl.as<FunctionDecl>())
-            emitted = genFunctionDecl(*funcDecl);
+            emitted = genFunctionDecl(*funcDecl, ctx);
         else if(const auto interfaceDecl = decl.as<InterfaceDecl>())
-            genInterfaceDecl(*interfaceDecl);
+            genInterfaceDecl(*interfaceDecl, ctx);
         else if(const auto structDecl = decl.as<StructDecl>())
-            emitted = genStructDecl(*structDecl);
+            emitted = genStructDecl(*structDecl, ctx);
         else if(const auto valDecl = decl.as<ValueDecl>())
-            genVarDecl(*valDecl);
+            genVarDecl(*valDecl, ctx);
         else if(const auto enumDecl = decl.as<EnumDecl>())
-            genEnumDecl(*enumDecl);
+            genEnumDecl(*enumDecl, ctx);
         else if(const auto resourceDecl = decl.as<ResourceDecl>())
-            genResourceDecl(*resourceDecl);
+            genResourceDecl(*resourceDecl, ctx);
         else
             emitted = false;
 
-        if(emitted && m_writer.getIndent() == 0)
-            m_writer.newline();
+        if(emitted && ctx.writer().getIndent() == 0)
+            ctx.writer().newline();
     }
 
 
-    bool HlslGenerator::genFunctionDecl(const FunctionDecl &decl)
+    bool HlslGenerator::genFunctionDecl(const FunctionDecl &decl, const CodeGenContext& ctx)
     {
         if(!decl.genericParams.empty() || (decl.attributes && decl.attributes->contains("hlsl", m_symbols)))
             return false;
@@ -39,19 +39,19 @@ namespace ionsl
             uint64_t threadsY = std::get_if<ConstantInt>(&threadCount->findArg("y", m_symbols)->value.value())->value;
             uint64_t threadsZ = std::get_if<ConstantInt>(&threadCount->findArg("z", m_symbols)->value.value())->value;
 
-            m_writer.write("[numthreads({}, {}, {})]\n", threadsX, threadsY, threadsZ);
+            ctx.writer().write("[numthreads({}, {}, {})]\n", threadsX, threadsY, threadsZ);
         }
 
-        genType(decl.returnType->resolvedType);
-        m_writer.space();
-        m_writer.writeSymbol(decl.name);
-        m_writer.write("(");
+        genType(decl.returnType->resolvedType, ctx);
+        ctx.writer().space();
+        ctx.writer().writeSymbol(decl.name);
+        ctx.writer().write("(");
 
-        m_writer.writeSeparated(decl.params, ", ", [this](const ValueDecl* param)
+        ctx.writer().writeSeparated(decl.params, ", ", [this, &ctx](const ValueDecl* param)
         {
-            genType(param->type->resolvedType);
-            m_writer.space();
-            m_writer.writeSymbol(param->name);
+            genType(param->type->resolvedType, ctx);
+            ctx.writer().space();
+            ctx.writer().writeSymbol(param->name);
 
             if (param->attributes)
                 for (const auto* attrib : param->attributes->attributes)
@@ -59,123 +59,123 @@ namespace ionsl
                     std::string hlslName = convertAttribute(*attrib);
                     if (!hlslName.empty())
                     {
-                        m_writer.write(" : {}", hlslName);
+                        ctx.writer().write(" : {}", hlslName);
                         break;
                     }
                 }
 
             if(param->initializer)
             {
-                m_writer.write(" = ");
-                genExpr(*param->initializer);
+                ctx.writer().write(" = ");
+                genExpr(*param->initializer, ctx);
             }
         });
 
-        m_writer.write(")");
+        ctx.writer().write(")");
 
         if(decl.body)
-            genBlockStmt(*decl.body);
+            genBlockStmt(*decl.body, ctx);
         else
-            m_writer.write(";");
+            ctx.writer().write(";");
 
         return true;
     }
 
-    bool HlslGenerator::genStructDecl(const StructDecl &decl)
+    bool HlslGenerator::genStructDecl(const StructDecl &decl, const CodeGenContext& ctx)
     {
         if(!decl.genericParams.empty() || (decl.attributes && decl.attributes->contains("hlsl", m_symbols)))
             return false;
 
         for(auto interface : decl.resolvedInterfaces)
         {
-            m_writer.write("// Implements interface '");
-            genType(interface);
-            m_writer.write("'");
-            m_writer.newline();
+            ctx.writer().write("// Implements interface '");
+            genType(interface, ctx);
+            ctx.writer().write("'");
+            ctx.writer().newline();
         }
 
-        m_writer.write("struct ");
-        m_writer.writeSymbol(decl.name);
-        m_writer.beginBlock();
+        ctx.writer().write("struct ");
+        ctx.writer().writeSymbol(decl.name);
+        ctx.writer().beginBlock();
 
         for(const auto field : decl.fields)
         {
-            genVarDeclHeader(*field);
-            m_writer.write(";");
+            genVarDeclHeader(*field, ctx);
+            ctx.writer().write(";");
 
             if(field->initializer)
             {
-                m_writer.write("// = ");
-                genExpr(*field->initializer);
+                ctx.writer().write("// = ");
+                genExpr(*field->initializer, ctx);
             }
 
-            m_writer.newline();
+            ctx.writer().newline();
         }
 
         for(const auto method : decl.methods)
         {
-            if (genFunctionDecl(*method))
-                m_writer.newline();
+            if (genFunctionDecl(*method, ctx))
+                ctx.writer().newline();
         }
 
-        m_writer.unindent();
-        m_writer.writeLine("};");
+        ctx.writer().unindent();
+        ctx.writer().writeLine("};");
 
         return true;
     }
 
-    void HlslGenerator::genInterfaceDecl(const InterfaceDecl &decl)
+    void HlslGenerator::genInterfaceDecl(const InterfaceDecl &decl, const CodeGenContext& ctx)
     {
-        m_writer.write("// interface ");
-        m_writer.writeSymbol(decl.name);
-        m_writer.newline();
+        ctx.writer().write("// interface ");
+        ctx.writer().writeSymbol(decl.name);
+        ctx.writer().newline();
     }
 
-    void HlslGenerator::genVarDeclHeader(const ValueDecl &decl)
+    void HlslGenerator::genVarDeclHeader(const ValueDecl &decl, const CodeGenContext& ctx)
     {
-        genType(decl.type->resolvedType);
-        m_writer.space();
-        m_writer.writeSymbol(decl.name);
-        genArraySuffix(decl.type->resolvedType);
+        genType(decl.type->resolvedType, ctx);
+        ctx.writer().space();
+        ctx.writer().writeSymbol(decl.name);
+        genArraySuffix(decl.type->resolvedType, ctx);
 
         if(decl.initializer)
         {
-            m_writer.write(" = ");
-            genExpr(*decl.initializer);
+            ctx.writer().write(" = ");
+            genExpr(*decl.initializer, ctx);
         }
 
     }
 
-    void HlslGenerator::genVarDecl(const ValueDecl &decl)
+    void HlslGenerator::genVarDecl(const ValueDecl &decl, const CodeGenContext& ctx)
     {
-        genVarDeclHeader(decl);
-        m_writer.write(";");
-        m_writer.newline();
+        genVarDeclHeader(decl, ctx);
+        ctx.writer().write(";");
+        ctx.writer().newline();
     }
 
-    void HlslGenerator::genEnumDecl(const EnumDecl &decl)
+    void HlslGenerator::genEnumDecl(const EnumDecl &decl, const CodeGenContext& ctx)
     {
-        m_writer.writeLine("enum {}", m_symbols.get(decl.name));
-        m_writer.beginBlock();
+        ctx.writer().writeLine("enum {}", m_symbols.get(decl.name));
+        ctx.writer().beginBlock();
 
         for (const auto member : decl.members)
         {
-            m_writer.writeLine("{} = {},", m_symbols.get(member->name), constantIntToString(member->value));
+            ctx.writer().writeLine("{} = {},", m_symbols.get(member->name), constantIntToString(member->value));
         }
 
-        m_writer.endBlock();
+        ctx.writer().endBlock();
     }
 
-    void HlslGenerator::genResourceDecl(const ResourceDecl& decl)
+    void HlslGenerator::genResourceDecl(const ResourceDecl& decl, const CodeGenContext& ctx)
     {
         if (decl.kind == ResourceKind::ConstantBuffer || decl.kind == ResourceKind::PushConstant)
         {
-            m_writer.write("ConstantBuffer<");
-            genType(decl.type);
-            m_writer.write("> ");
-            m_writer.writeSymbol(decl.name);
+            ctx.writer().write("ConstantBuffer<");
+            genType(decl.type, ctx);
+            ctx.writer().write("> ");
+            ctx.writer().writeSymbol(decl.name);
 
-            m_writer.write(" : register(b{}, space{});", decl.index, decl.space);
+            ctx.writer().write(" : register(b{}, space{});", decl.index, decl.space);
         }
         else if (decl.kind == ResourceKind::StorageBuffer)
         {
@@ -191,20 +191,20 @@ namespace ionsl
             const auto primitiveType = m_typeTable.getInfo(decl.type).as<PrimitiveType>();
             if (primitiveType && primitiveType->kind == PrimitiveKind::UInt8)
             {
-                m_writer.write("{}ByteAddressBuffer ", resourceTypePrefix);
+                ctx.writer().write("{}ByteAddressBuffer ", resourceTypePrefix);
             }
             else
             {
-                m_writer.write("{}StructuredBuffer<", resourceTypePrefix);
-                genType(decl.type);
-                m_writer.write("> ");
+                ctx.writer().write("{}StructuredBuffer<", resourceTypePrefix);
+                genType(decl.type, ctx);
+                ctx.writer().write("> ");
             }
 
-            m_writer.writeSymbol(decl.name);
-            m_writer.write(" : register({}{}, space{});", bindingPrefix, decl.index, decl.space);
+            ctx.writer().writeSymbol(decl.name);
+            ctx.writer().write(" : register({}{}, space{});", bindingPrefix, decl.index, decl.space);
         }
 
-        m_writer.newline();
+        ctx.writer().newline();
     }
 
 }

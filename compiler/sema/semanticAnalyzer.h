@@ -48,11 +48,12 @@ private:
     TypeId checkUnaryExpr(UnaryExpr& expression, const SemaContext& ctx);
     TypeId checkCallExpr(Expression*& slot, CallExpr& expression, const SemaContext& ctx);
     TypeId checkIdentifierCall(CallExpr& expression, IdentifierExpr& identifier, const SemaContext& ctx);
+    TypeId checkMethodCall(CallExpr& expression, FieldAccessExpr& fieldAccess, const SemaContext& ctx);
     TypeId checkIdentifierExpr(IdentifierExpr& expression, const SemaContext& ctx);
     TypeId checkIndexExpr(IndexExpr& expression, const SemaContext& ctx);
     TypeId checkConversionExpr(ConversionExpr& expression, const SemaContext& ctx);
     TypeId checkLiteralExpr(LiteralExpr& expression) const;
-    TypeId checkFieldAccessExpr(Expression*&, FieldAccessExpr& expression, const SemaContext& ctx);
+    TypeId checkFieldAccessExpr(Expression*& slot, FieldAccessExpr& expression, const SemaContext& ctx);
 
     void checkStatement(Statement& statement, const SemaContext& ctx);
     void checkBlockStmt(const BlockStmt& statement, const SemaContext& ctx);

@@ -5,25 +5,69 @@
 
 namespace ionsl
 {
-    std::string HlslGenerator::generate()
+    CodeGenContext CodeGenContext::withWriter(CodeWriter& codeWriter) const
     {
-        for(const auto decl : m_module.declarations())
-            genDecl(*decl);
-
-        return m_writer.string();
+        CodeGenContext ctx = *this;
+        ctx.m_writer = &codeWriter;
+        return ctx;
     }
 
-    void HlslGenerator::genForStmtStmt(Statement &stmt)
+    CodeGenContext CodeGenContext::withParens(bool parens) const
+    {
+        CodeGenContext ctx = *this;
+        ctx.m_parens = parens;
+        return ctx;
+    }
+
+    CodeWriter& CodeGenContext::writer() const
+    {
+        return *m_writer;
+    }
+
+    bool CodeGenContext::parens() const
+    {
+        return m_parens;
+    }
+
+
+    std::string HlslGenerator::generate()
+    {
+        CodeWriter writer{m_symbols};
+        const CodeGenContext ctx = CodeGenContext{}.withWriter(writer);
+
+        for(const auto decl : m_module.declarations())
+            genDecl(*decl, ctx);
+
+        return ctx.writer().string();
+    }
+
+    void HlslGenerator::genForStmtStmt(const Statement &stmt, const CodeGenContext& ctx)
     {
         if(const auto expr = stmt.as<ExprStmt>())
-            genExprStmt(*expr);
+            genExprStmt(*expr, ctx);
         if(const auto decl = stmt.as<DeclStmt>())
         {
             if (const auto var = decl->decl->as<ValueDecl>())
             {
-                genVarDeclHeader(*var);
+                genVarDeclHeader(*var, ctx);
             }
         }
+    }
+
+    std::string HlslGenerator::toString(const AstNode& node)
+    {
+        CodeWriter writer{m_symbols};
+        constexpr CodeGenContext ctx{};
+        ctx.withWriter(writer);
+
+        if (const auto decl = node.as<Declaration>())
+            genDecl(*decl, ctx);
+        if (const auto stmt = node.as<Statement>())
+            genStmt(*stmt, ctx);
+        else if (const auto expr = node.as<Expression>())
+            genExpr(*expr, ctx);
+
+        return writer.string();
     }
 
     std::string HlslGenerator::opToString(const BinaryOp op)
@@ -191,5 +235,31 @@ namespace ionsl
         // TODO texture type
 
         return false;
+    }
+
+    // TODO improve for "body" arg
+    std::optional<std::string> HlslGenerator::getFormatString(const Declaration &decl)
+    {
+        const auto hlslAttrib = decl.attributes->find("hlsl", m_symbols);
+        if (!hlslAttrib) return std::nullopt;
+
+        // TODO "body" arg
+        const auto exprArg = hlslAttrib->findArg("expr", m_symbols);
+        auto exprStr = std::get<std::string>(*exprArg->value);
+        if (exprStr.empty()) return std::nullopt;
+
+        return exprStr;
+    }
+
+    Declaration * HlslGenerator::getDecl(const Expression &expr)
+    {
+        if (const auto fieldAccessExpr = expr.as<FieldAccessExpr>())
+            return m_declTable.get(fieldAccessExpr->member);
+        if (const auto callExpr = expr.as<CallExpr>())
+            return getDecl(*callExpr->callee);
+        if (const auto identifierExpr = expr.as<IdentifierExpr>())
+            return m_declTable.get(identifierExpr->decl);
+
+        return nullptr;
     }
 }

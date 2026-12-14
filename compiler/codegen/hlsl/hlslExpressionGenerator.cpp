@@ -1,168 +1,190 @@
 #include "hlslGenerator.h"
+#include "../stringFormatter.h"
 
 namespace ionsl
 {
-void HlslGenerator::genExpr(Expression &expr, const bool addParens)
+    void HlslGenerator::genExpr(const Expression &expr, const CodeGenContext& ctx)
     {
         if(const auto binary = expr.as<BinaryExpr>())
-            genBinaryExpr(*binary, addParens);
+            genBinaryExpr(*binary, ctx);
         else if(const auto unary = expr.as<UnaryExpr>())
-            genUnaryExpr(*unary);
+            genUnaryExpr(*unary, ctx);
         else if(const auto call = expr.as<CallExpr>())
-            genCallExpr(*call);
+            genCallExpr(*call, ctx);
         else if(const auto construct = expr.as<ConstructExpr>())
-            genConstructExpr(*construct);
+            genConstructExpr(*construct, ctx);
         else if(const auto conversion = expr.as<ConversionExpr>())
-            genConversionExpr(*conversion);
+            genConversionExpr(*conversion, ctx);
         else if(const auto index = expr.as<IndexExpr>())
-            genIndexExpr(*index);
+            genIndexExpr(*index, ctx);
         else if(const auto literal = expr.as<LiteralExpr>())
-            genLiteralExpr(*literal);
+            genLiteralExpr(*literal, ctx);
         else if(const auto fieldAccess = expr.as<FieldAccessExpr>())
-            genFieldAccessExpr(*fieldAccess);
+            genFieldAccessExpr(*fieldAccess, ctx);
         else if(const auto identifier = expr.as<IdentifierExpr>())
-            genIdentifierExpr(*identifier);
+            genIdentifierExpr(*identifier, ctx);
         else if(const auto swizzle = expr.as<SwizzleExpr>())
-            genSwizzleExpr(*swizzle);
+            genSwizzleExpr(*swizzle, ctx);
     }
 
-    void HlslGenerator::genBinaryExpr(const BinaryExpr &expr, const bool addParens)
+    void HlslGenerator::genBinaryExpr(const BinaryExpr &expr, const CodeGenContext& ctx)
     {
-        if(addParens)
-            m_writer.write("(");
+        if(ctx.parens())
+            ctx.writer().write("(");
 
-        genExpr(*expr.left, !isAssignment(expr.op));
-        m_writer.write(" {} ", opToString(expr.op));
-        genExpr(*expr.right, !isAssignment(expr.op));
+        genExpr(*expr.left, ctx.withParens(!isAssignment(expr.op)));
+        ctx.writer().write(" {} ", opToString(expr.op));
+        genExpr(*expr.right, ctx.withParens(!isAssignment(expr.op)));
 
-        if(addParens)
-            m_writer.write(")");
+        if(ctx.parens())
+            ctx.writer().write(")");
     }
 
-    void HlslGenerator::genUnaryExpr(UnaryExpr &expr)
+    void HlslGenerator::genUnaryExpr(const UnaryExpr &expr, const CodeGenContext& ctx)
     {
         if(!isPostfixOp(expr.op))
-            m_writer.write(opToString(expr.op));
+            ctx.writer().write(opToString(expr.op));
 
-        genExpr(*expr.operand, true);
+        genExpr(*expr.operand, ctx.withParens());
 
         if(isPostfixOp(expr.op))
-            m_writer.write(opToString(expr.op));
+            ctx.writer().write(opToString(expr.op));
     }
 
-    void HlslGenerator::genCallExpr(const CallExpr &expr)
+    void HlslGenerator::genCallExpr(const CallExpr &expr, const CodeGenContext& ctx)
     {
-        genExpr(*expr.callee, true);
+        if (tryGenAttributedCall(expr, ctx))
+            return;
 
-        if(!expr.genericArgs.empty())
+        genExpr(*expr.callee, ctx.withParens());
+
+        ctx.writer().write("(");
+
+        ctx.writer().writeSeparated(expr.args, ", ", [this, &ctx](Expression* arg)
         {
-            // m_writer.write("<");
-
-            // TODO need to call the concrete version of the function
-
-            // m_writer.write(">");
-        }
-
-        m_writer.write("(");
-
-        m_writer.writeSeparated(expr.args, ", ", [this](Expression* arg)
-        {
-            genExpr(*arg);
+            genExpr(*arg, ctx);
         });
 
-        m_writer.write(")");
+        ctx.writer().write(")");
     }
 
-    void HlslGenerator::genConstructExpr(const ConstructExpr &expr)
+    void HlslGenerator::genConstructExpr(const ConstructExpr &expr, const CodeGenContext& ctx)
     {
-        genType(expr.type->resolvedType);
+        genType(expr.type->resolvedType, ctx);
 
-        m_writer.write("(");
+        ctx.writer().write("(");
 
-        m_writer.writeSeparated(expr.args, ", ", [this](Expression* arg)
+        ctx.writer().writeSeparated(expr.args, ", ", [this, &ctx](Expression* arg)
         {
-            genExpr(*arg);
+            genExpr(*arg, ctx);
         });
 
-        m_writer.write(")");
+        ctx.writer().write(")");
     }
 
-    void HlslGenerator::genConversionExpr(const ConversionExpr& expr)
+    void HlslGenerator::genConversionExpr(const ConversionExpr& expr, const CodeGenContext& ctx)
     {
         if (expr.kind == ConversionKind::Explicit)
         {
-            m_writer.write("(");
-            genType(expr.targetType);
-            m_writer.write(")");
-            m_writer.write("(");
+            ctx.writer().write("(");
+            genType(expr.targetType, ctx);
+            ctx.writer().write(")");
+            ctx.writer().write("(");
         }
-        genExpr(*expr.operand, true);
+        genExpr(*expr.operand, ctx.withParens());
         if (expr.kind == ConversionKind::Explicit)
-            m_writer.write(")");
+            ctx.writer().write(")");
     }
 
-    void HlslGenerator::genIndexExpr(const IndexExpr &expr)
+    void HlslGenerator::genIndexExpr(const IndexExpr &expr, const CodeGenContext& ctx)
     {
-        genExpr(*expr.array, true);
-        m_writer.write("[");
-        genExpr(*expr.index);
-        m_writer.write("]");
+        genExpr(*expr.array, ctx.withParens());
+        ctx.writer().write("[");
+        genExpr(*expr.index, ctx);
+        ctx.writer().write("]");
     }
 
-    void HlslGenerator::genLiteralExpr(LiteralExpr &expr)
+    void HlslGenerator::genLiteralExpr(const LiteralExpr &expr, const CodeGenContext& ctx)
     {
-        std::visit([this](const auto& arg)
+        std::visit([&ctx](const auto& arg)
         {
             using T = std::decay_t<decltype(arg)>;
 
             if constexpr(std::is_same_v<T, ConstantInt>)
             {
                 if (arg.kind == IntKind::Unsigned)
-                    m_writer.write("{}u", arg.value);
+                    ctx.writer().write("{}u", arg.value);
                 else
-                    m_writer.write("{}", static_cast<int64_t>(arg.value));
+                    ctx.writer().write("{}", static_cast<int64_t>(arg.value));
             }
             if constexpr(std::is_same_v<T, ConstantFloat>)
             {
                 if (arg.kind == FloatKind::Double)
-                    m_writer.write("{}", arg.value);
+                    ctx.writer().write("{}", arg.value);
                 else
-                    m_writer.write("{}", static_cast<float>(arg.value));
+                    ctx.writer().write("{}", static_cast<float>(arg.value));
             }
             if constexpr(std::is_same_v<T, std::string>)
-                m_writer.write("{}", arg);
+                ctx.writer().write("{}", arg);
             if constexpr(std::is_same_v<T, bool>)
             {
                 if(arg)
-                    m_writer.write("true");
+                    ctx.writer().write("true");
                 else
-                    m_writer.write("false");
+                    ctx.writer().write("false");
             }
 
         }, expr.value);
     }
 
-    void HlslGenerator::genFieldAccessExpr(FieldAccessExpr &expr)
+    void HlslGenerator::genFieldAccessExpr(const FieldAccessExpr &expr, const CodeGenContext& ctx)
     {
-        genExpr(*expr.object, true);
-        m_writer.write(".");
-        m_writer.writeSymbol(expr.memberName);
+        genExpr(*expr.object, ctx);
+        ctx.writer().write(".");
+        ctx.writer().writeSymbol(expr.memberName);
     }
 
-    void HlslGenerator::genIdentifierExpr(IdentifierExpr &expr)
+    void HlslGenerator::genIdentifierExpr(const IdentifierExpr &expr, const CodeGenContext& ctx)
     {
-        m_writer.writeSeparated(expr.name.parts, "::", [this](SymbolId id)
+        ctx.writer().writeSeparated(expr.name.parts, "::", [&ctx](SymbolId id)
         {
-            m_writer.writeSymbol(id);
+            ctx.writer().writeSymbol(id);
         });
     }
 
-    void HlslGenerator::genSwizzleExpr(SwizzleExpr &expr)
+    void HlslGenerator::genSwizzleExpr(const SwizzleExpr &expr, const CodeGenContext& ctx)
     {
-        genExpr(*expr.object, true);
-        m_writer.write(".");
+        genExpr(*expr.object, ctx.withParens());
+        ctx.writer().write(".");
 
         for (const uint8_t index : expr.indices)
-            m_writer.write(componentIndexToChar(index));
+            ctx.writer().write(componentIndexToChar(index));
+    }
+
+    bool HlslGenerator::tryGenAttributedCall(const CallExpr& expr, const CodeGenContext& ctx)
+    {
+        const FieldAccessExpr* fieldAccess = expr.callee->as<FieldAccessExpr>();
+
+        if (!fieldAccess)
+            return false;
+
+        const auto func = m_declTable.get(fieldAccess->member)->as<FunctionDecl>();
+        const auto formatString = getFormatString(*func);
+
+        if (!formatString)
+            return false;
+
+        StringFormatter formatter{};
+
+        formatter.addSubstitution("this", toString(*fieldAccess->object));
+
+        for (size_t i = 0; i < expr.args.size(); ++i)
+        {
+            formatter.addSubstitution(m_symbols.get(func->params[i]->name), toString(*expr.args[i]));
+        }
+
+        ctx.writer().write(formatter.format(*formatString));
+
+        return true;
     }
 }

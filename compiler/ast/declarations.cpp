@@ -94,12 +94,23 @@ namespace ionsl
         return decl;
     }
 
-    ValueDecl* StructDecl::findField(SymbolId name) const
+    ValueDecl* StructDecl::findField(const SymbolId name) const
     {
         for(const auto& field : fields)
         {
             if(field->name == name)
                 return field;
+        }
+
+        return nullptr;
+    }
+
+    FunctionDecl * StructDecl::findMethod(const SymbolId name) const
+    {
+        for(const auto& method : methods)
+        {
+            if(method->name == name)
+                return method;
         }
 
         return nullptr;
