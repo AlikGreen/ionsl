@@ -19,6 +19,13 @@ namespace ionsl
         return ctx;
     }
 
+    CodeGenContext CodeGenContext::withSubs(const std::unordered_map<std::string, TypeId> &subs) const
+    {
+        CodeGenContext ctx = *this;
+        ctx.m_subs = &subs;
+        return ctx;
+    }
+
     CodeWriter& CodeGenContext::writer() const
     {
         return *m_writer;
@@ -27,6 +34,14 @@ namespace ionsl
     bool CodeGenContext::parens() const
     {
         return m_parens;
+    }
+
+    std::unordered_map<std::string, TypeId> CodeGenContext::subs() const
+    {
+        if (m_subs)
+            return *m_subs;
+
+        return {};
     }
 
 
@@ -57,8 +72,7 @@ namespace ionsl
     std::string HlslGenerator::toString(const AstNode& node)
     {
         CodeWriter writer{m_symbols};
-        constexpr CodeGenContext ctx{};
-        ctx.withWriter(writer);
+        const CodeGenContext ctx = CodeGenContext{}.withWriter(writer);
 
         if (const auto decl = node.as<Declaration>())
             genDecl(*decl, ctx);
@@ -66,6 +80,16 @@ namespace ionsl
             genStmt(*stmt, ctx);
         else if (const auto expr = node.as<Expression>())
             genExpr(*expr, ctx);
+
+        return writer.string();
+    }
+
+    std::string HlslGenerator::toString(const TypeId type)
+    {
+        CodeWriter writer{m_symbols};
+        const CodeGenContext ctx = CodeGenContext{}.withWriter(writer);
+
+        genType(type, ctx);
 
         return writer.string();
     }
@@ -238,7 +262,7 @@ namespace ionsl
     }
 
     // TODO improve for "body" arg
-    std::optional<std::string> HlslGenerator::getFormatString(const Declaration &decl)
+    std::optional<HlslGenerator::HlslFormatInfo> HlslGenerator::getFormatString(const Declaration &decl)
     {
         const auto hlslAttrib = decl.attributes->find("hlsl", m_symbols);
         if (!hlslAttrib) return std::nullopt;
@@ -246,12 +270,24 @@ namespace ionsl
         // TODO "body" arg
         const auto exprArg = hlslAttrib->findArg("expr", m_symbols);
         auto exprStr = std::get<std::string>(*exprArg->value);
-        if (exprStr.empty()) return std::nullopt;
 
-        return exprStr;
+        if (!exprStr.empty())
+            return HlslFormatInfo{ exprStr, FormatType::Expr, "" };
+
+
+        const auto bodyArg = hlslAttrib->findArg("body", m_symbols);
+        auto bodyStr = std::get<std::string>(*bodyArg->value);
+
+        const auto thisArg = hlslAttrib->findArg("this", m_symbols);
+        auto thisString = std::get<std::string>(*thisArg->value);
+
+        if (!bodyStr.empty())
+            return HlslFormatInfo{ bodyStr, FormatType::Body, thisString };
+
+        return std::nullopt;
     }
 
-    Declaration * HlslGenerator::getDecl(const Expression &expr)
+    Declaration* HlslGenerator::getDecl(const Expression &expr)
     {
         if (const auto fieldAccessExpr = expr.as<FieldAccessExpr>())
             return m_declTable.get(fieldAccessExpr->member);

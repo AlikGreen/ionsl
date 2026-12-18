@@ -49,6 +49,7 @@ namespace ionsl
         decl->modifiers = modifiers;
         decl->name = name;
         decl->scope = scope;
+        decl->instantiationInfo = instantiationInfo;
 
         decl->returnType = returnType->clone(arena);
 
@@ -126,6 +127,7 @@ namespace ionsl
         decl->name = name;
         decl->representation = representation;
         decl->scope = scope;
+        decl->instantiationInfo = instantiationInfo;
 
         for(const auto* method : methods)
             decl->methods.push_back(method->clone(arena));

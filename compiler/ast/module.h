@@ -13,9 +13,9 @@
 
 namespace ionsl
 {
-    class FunctionDecl;
-    class StructDecl;
-    class Compiler;
+class FunctionDecl;
+class StructDecl;
+class Compiler;
 class Declaration;
 
 class Module

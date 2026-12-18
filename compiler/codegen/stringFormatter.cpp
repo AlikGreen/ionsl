@@ -14,22 +14,22 @@ namespace ionsl
         std::stringstream out{};
         for (size_t idx = 0; idx < str.length(); idx++)
         {
-            char c = str[idx];
-            if (c != '$')
+            if (str[idx] != '$')
             {
-                out << c;
+                out << str[idx];
                 continue;
             }
 
-            size_t start = idx;
+            size_t start = ++idx;
+            if (!std::isalpha(str[idx]))
+                continue;
 
-            while (!std::isspace(c))
+            while (std::isalnum(str[idx]))
             {
                 idx++;
-                c = str[idx];
             }
 
-            const size_t len = idx-start-1;
+            const size_t len = idx-start;
 
             std::string word = str.substr(start, len);
             if (auto it = m_subs.find(word); it != m_subs.end())

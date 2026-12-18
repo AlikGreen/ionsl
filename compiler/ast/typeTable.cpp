@@ -93,6 +93,14 @@ namespace ionsl
         return typeId;
     }
 
+    TypeId TypeTable::getStructType(const DeclId id) const
+    {
+        if(const auto it = m_structTypes.find(id); it != m_structTypes.end())
+            return it->second;
+
+        return TypeId::Error;
+    }
+
     TypeId TypeTable::getInterfaceType(const DeclId id)
     {
         if(const auto it = m_interfaceTypes.find(id); it != m_interfaceTypes.end())

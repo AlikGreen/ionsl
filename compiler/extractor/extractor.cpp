@@ -82,6 +82,11 @@ namespace ionsl
             for (const auto* field : structure->fields)
                 extractType(field->type->resolvedType, out);
 
+            if (structure->instantiationInfo)
+            {
+                DeclId declId = structure->instantiationInfo->generic;
+                extractDecl(*m_decls.get(declId), out);
+            }
             // TODO extract methods
         }
         else if (const auto* resource = decl.as<ResourceDecl>())

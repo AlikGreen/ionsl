@@ -161,6 +161,12 @@ namespace ionsl
             ctx.writer().write(componentIndexToChar(index));
     }
 
+    std::string HlslGenerator::getAttribFuncName(const FunctionDecl &func)
+    {
+        return std::format("{}_{:x}",  m_symbols.get(func.name), func.id.value());
+    }
+
+    // TODO make work with identifier callees
     bool HlslGenerator::tryGenAttributedCall(const CallExpr& expr, const CodeGenContext& ctx)
     {
         const FieldAccessExpr* fieldAccess = expr.callee->as<FieldAccessExpr>();
@@ -168,22 +174,42 @@ namespace ionsl
         if (!fieldAccess)
             return false;
 
-        const auto func = m_declTable.get(fieldAccess->member)->as<FunctionDecl>();
-        const auto formatString = getFormatString(*func);
+        const auto func = *m_declTable.get(fieldAccess->member)->as<FunctionDecl>();
 
-        if (!formatString)
+        const auto formatInfo = getFormatString(func);
+
+        if (!formatInfo)
             return false;
 
-        StringFormatter formatter{};
+        std::string formatString = formatInfo->string;
 
-        formatter.addSubstitution("this", toString(*fieldAccess->object));
-
-        for (size_t i = 0; i < expr.args.size(); ++i)
+        if (formatInfo->type == FormatType::Expr)
         {
-            formatter.addSubstitution(m_symbols.get(func->params[i]->name), toString(*expr.args[i]));
-        }
+            StringFormatter formatter{};
+            formatter.addSubstitution("this", toString(*fieldAccess->object));
 
-        ctx.writer().write(formatter.format(*formatString));
+            for (size_t i = 0; i < expr.args.size(); ++i)
+            {
+                formatter.addSubstitution(m_symbols.get(func.params[i]->name), toString(*expr.args[i]));
+            }
+
+            ctx.writer().write(formatter.format(formatString));
+        }else
+        {
+            std::string funcName = getAttribFuncName(func);
+
+            ctx.writer().write("{}(", funcName);
+            genExpr(*fieldAccess->object, ctx);
+            ctx.writer().write(", ");
+
+            for (size_t i = 0; i < expr.args.size(); i++)
+            {
+                genExpr(*expr.args[i], ctx);
+                if (i != expr.args.size() - 1)
+                    ctx.writer().write(", ");
+            }
+            ctx.writer().write(')');
+        }
 
         return true;
     }

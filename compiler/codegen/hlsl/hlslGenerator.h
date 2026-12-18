@@ -10,12 +10,15 @@ namespace ionsl
 class CodeGenContext
 {
 public:
-    CodeGenContext withWriter(CodeWriter& codeWriter) const;
-    CodeGenContext withParens(bool parens = true) const;
+    [[nodiscard]] CodeGenContext withWriter(CodeWriter& codeWriter) const;
+    [[nodiscard]] CodeGenContext withParens(bool parens = true) const;
+    [[nodiscard]] CodeGenContext withSubs(const std::unordered_map<std::string, TypeId>& subs) const;
 
-    CodeWriter& writer() const;
-    bool parens() const;
+    [[nodiscard]] CodeWriter& writer() const;
+    [[nodiscard]] bool parens() const;
+    [[nodiscard]] std::unordered_map<std::string, TypeId> subs() const;
 private:
+    const std::unordered_map<std::string, TypeId>* m_subs{};
     CodeWriter* m_writer{};
     bool m_parens = false;
 };
@@ -29,6 +32,8 @@ public:
     std::string generate() override;
 
 private:
+    struct HlslFormatInfo;
+
     void genDecl(const Declaration& decl, const CodeGenContext& ctx);
     bool genFunctionDecl(const FunctionDecl& decl, const CodeGenContext& ctx);
     bool genStructDecl(const StructDecl& decl, const CodeGenContext& ctx);
@@ -69,9 +74,12 @@ private:
     void genIdentifierExpr(const IdentifierExpr& expr, const CodeGenContext& ctx);
     void genSwizzleExpr(const SwizzleExpr& expr, const CodeGenContext& ctx);
 
+    std::string getAttribFuncName(const FunctionDecl& func);
     bool tryGenAttributedCall(const CallExpr &expr, const CodeGenContext &ctx);
+    bool genAttribMethodDecl(const StructDecl& structure,const FunctionDecl& func, const CodeGenContext& ctx);
 
     std::string toString(const AstNode& node);
+    std::string toString(TypeId type);
 
     std::string opToString(BinaryOp op);
     std::string opToString(UnaryOp op);
@@ -85,7 +93,16 @@ private:
 
     bool isResourceDecl(const ValueDecl& decl);
 
-    std::optional<std::string> getFormatString(const Declaration &decl);
+    std::optional<HlslFormatInfo> getFormatString(const Declaration &decl);
     Declaration* getDecl(const Expression& expr);
+
+    enum class FormatType { Body, Expr, };
+
+    struct HlslFormatInfo
+    {
+        std::string string;
+        FormatType type;
+        std::string thisParamType;
+    };
 };
 }

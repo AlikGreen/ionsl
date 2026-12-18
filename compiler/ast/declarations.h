@@ -45,12 +45,21 @@ public:
     ImportDecl* clone(Arena &arena) const override;
 };
 
+struct InstantiationInfo
+{
+    DeclId generic;
+    std::vector<TypeId> args;
+};
+
 class FunctionDecl final : public Declaration
 {
 public:
     TypeSyntax* returnType;
     std::vector<ValueDecl*> params;
+
     std::vector<GenericParam*> genericParams;
+    std::optional<InstantiationInfo> instantiationInfo;
+
     ScopeId scope = ScopeId::Error;
     BlockStmt* body;
     Modifiers modifiers{};
@@ -78,6 +87,7 @@ public:
     InterfaceDecl* clone(Arena &arena) const override;
 };
 
+
 class StructDecl final : public Declaration
 {
 public:
@@ -88,6 +98,7 @@ public:
     std::vector<TypeSyntax*> interfaces;
 
     std::vector<GenericParam*> genericParams;
+    std::optional<InstantiationInfo> instantiationInfo;
 
     std::vector<ValueDecl*> fields;
     std::vector<FunctionDecl*> methods;

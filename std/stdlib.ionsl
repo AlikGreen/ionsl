@@ -1,6 +1,6 @@
 // --- ATTRIBUTES ---
 
-attribute hlsl(expr : string = "", body : string = "");
+attribute hlsl(expr : string = "", body : string = "", this : string = "");
 
 // parameter builtin attributes
 attribute sv_position();
@@ -10,6 +10,8 @@ attribute sv_dispatchthreadid();
 attribute constant();
 attribute push_constant();
 attribute storage();
+// TODO implement in c++
+attribute raw(); // used for ByteAddressBuffer
 
 attribute numthreads(x : u32, y : u32 = 1, z : u32 = 1);
 attribute shader(shaderType : string);
@@ -104,54 +106,54 @@ struct Atomic::<T>
 {
     private value : T;
 
-    [[hlsl(expr = "InterlockedExchange($this, $value)")]]
+    [[hlsl(this = "inout", body = "$T result; InterlockedExchange($this, $value, result);")]]
     fn store(value : T);
 
-    [[hlsl(body = "$T result; InterlockedOr($this, 0, result); return result;")]]
+    [[hlsl(this = "inout", body = "$T result; InterlockedExchange($this, $value, result); return result;")]]
+    fn fetchStore(value : T) -> T;
+
+    [[hlsl(this = "inout", body = "$T result; InterlockedOr($this, 0, result); return result;")]]
     fn load() -> T;
 
-    [[hlsl(body = "$T result; InterlockedExchange($this, $value, result); return result;")]]
+    [[hlsl(this = "inout", body = "$T result; InterlockedExchange($this, $value, result); return result;")]]
     fn exchange(value : T) -> T;
 
     [[hlsl(expr = "InterlockedCompareExchange($this, $expected, $desired)")]]
     fn compareExchange(expected : T, desired : T) -> T;
 
-    [[hlsl(expr = "InterlockedExchange($this, $value)")]]
-    fn store(value : T);
-
     [[hlsl(expr = "InterlockedAdd($this, $value)")]]
     fn add(value : T);
 
-    [[hlsl(body = "$T result; InterlockedAdd($this, $value, result); return result;")]]
+    [[hlsl(this = "inout", body = "$T result; InterlockedAdd($this, $value, result); return result;")]]
     fn fetchAdd(value : T) -> T;
 
     [[hlsl(expr = "InterlockedAnd($this, $value)")]]
     fn and(value : T);
 
-    [[hlsl(body = "$T result; InterlockedAnd($this, $value, result); return result;")]]
+    [[hlsl(this = "inout", body = "$T result; InterlockedAnd($this, $value, result); return result;")]]
     fn fetchAnd(value : T) -> T;
 
     [[hlsl(expr = "InterlockedOr($this, $value)")]]
     fn or(value : T);
 
-    [[hlsl(body = "$T result; InterlockedOr($this, $value, result); return result; ")]]
+    [[hlsl(this = "inout", body = "$T result; InterlockedOr($this, $value, result); return result; ")]]
     fn fetchOr(value : T) -> T;
 
     [[hlsl(expr = "InterlockedXor($this, $value)")]]
     fn xor(value : T);
 
-    [[hlsl(body = "$T result; InterlockedXor($this, $value, result); return result;")]]
+    [[hlsl(this = "inout", body = "$T result; InterlockedXor($this, $value, result); return result;")]]
     fn fetchXor(value : T) -> T;
 
     [[hlsl(expr = "InterlockedMin($this, $value)")]]
     fn min(value : T);
 
-    [[hlsl(body = "$T result; InterlockedMin($this, $value, result); return result;")]]
+    [[hlsl(this = "inout", body = "$T result; InterlockedMin($this, $value, result); return result;")]]
     fn fetchMin(value : T) -> T;
 
     [[hlsl(expr = "InterlockedMax($this, $value)")]]
     fn max(value : T);
 
-    [[hlsl(body = "$T result; InterlockedMax($this, $value, result); return result;")]]
+    [[hlsl(this = "inout", body = "$T result; InterlockedMax($this, $value, result); return result;")]]
     fn fetchMax(value : T) -> T;
 }

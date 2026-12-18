@@ -47,7 +47,7 @@ namespace ionsl
     {
         ctx.writer().write("if(");
         genExpr(*stmt.condition, ctx);
-        ctx.writer().write(")");
+        ctx.writer().write(") ");
         genStmt(*stmt.thenBranch, ctx);
 
         if(stmt.elseBranch)

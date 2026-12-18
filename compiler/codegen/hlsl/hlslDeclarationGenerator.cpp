@@ -1,4 +1,7 @@
+#include <ranges>
+
 #include "hlslGenerator.h"
+#include "../stringFormatter.h"
 
 #include "../../ast/typeTable.h"
 
@@ -83,10 +86,34 @@ namespace ionsl
 
     bool HlslGenerator::genStructDecl(const StructDecl &decl, const CodeGenContext& ctx)
     {
-        if(!decl.genericParams.empty() || (decl.attributes && decl.attributes->contains("hlsl", m_symbols)))
+        if(!decl.genericParams.empty())
             return false;
 
-        for(auto interface : decl.resolvedInterfaces)
+        std::unordered_map<std::string, TypeId> subs;
+        if (decl.instantiationInfo)
+        {
+            auto& generic = *m_declTable.get(decl.instantiationInfo->generic)->as<StructDecl>();
+            for (const auto& [param, arg] : std::views::zip(generic.genericParams, decl.instantiationInfo->args))
+            {
+                std::string name = m_symbols.get(param->name);
+                subs[name] = arg;
+            }
+        }
+
+        CodeGenContext structCtx = ctx;
+        if (!subs.empty())
+            structCtx = ctx.withSubs(subs);
+
+        for(const auto method : decl.methods)
+        {
+            if (genAttribMethodDecl(decl, *method, structCtx))
+                structCtx.writer().newline();
+        }
+
+        if (decl.attributes->contains("hlsl", m_symbols))
+            return false;
+
+        for(const auto interface : decl.resolvedInterfaces)
         {
             ctx.writer().write("// Implements interface '");
             genType(interface, ctx);
@@ -101,21 +128,21 @@ namespace ionsl
         for(const auto field : decl.fields)
         {
             genVarDeclHeader(*field, ctx);
-            ctx.writer().write(";");
+            structCtx.writer().write(";");
 
             if(field->initializer)
             {
-                ctx.writer().write("// = ");
-                genExpr(*field->initializer, ctx);
+                structCtx.writer().write("// = ");
+                genExpr(*field->initializer, structCtx);
             }
 
-            ctx.writer().newline();
+            structCtx.writer().newline();
         }
 
         for(const auto method : decl.methods)
         {
-            if (genFunctionDecl(*method, ctx))
-                ctx.writer().newline();
+            if (genFunctionDecl(*method, structCtx))
+                structCtx.writer().newline();
         }
 
         ctx.writer().unindent();
@@ -205,6 +232,63 @@ namespace ionsl
         }
 
         ctx.writer().newline();
+    }
+
+    bool HlslGenerator::genAttribMethodDecl(const StructDecl& structure, const FunctionDecl &func, const CodeGenContext& ctx)
+    {
+        if (!func.genericParams.empty())
+            return false;
+
+        const auto formatInfo = getFormatString(func);
+
+        if (!formatInfo || formatInfo->type == FormatType::Expr)
+            return false;
+
+        std::string formatString = formatInfo->string;
+
+        std::string funcName = getAttribFuncName(func);
+
+        genType(func.returnType->resolvedType, ctx);
+
+        ctx.writer().write(" {}(", funcName);
+
+        if (!formatInfo->thisParamType.empty())
+            ctx.writer().write("{} ", formatInfo->thisParamType);
+
+        ctx.writer().write("{} self", toString(m_typeTable.getStructType(structure.id)));
+
+        StringFormatter formatter{};
+        formatter.addSubstitution("this", "self");
+
+        if (!func.params.empty())
+            ctx.writer().write(", ");
+
+        ctx.writer().writeSeparated(func.params, ", ", [this, &ctx](const ValueDecl* param)
+        {
+            genType(param->type->resolvedType, ctx);
+            ctx.writer().space();
+            ctx.writer().writeSymbol(param->name);
+
+        });
+
+        for (const auto param : func.params)
+        {
+            formatter.addSubstitution(m_symbols.get(param->name), m_symbols.get(param->name));
+        }
+
+        for (const auto& [name, type] : ctx.subs())
+        {
+            formatter.addSubstitution(name, toString(type));
+        }
+
+        ctx.writer().write(')');
+        ctx.writer().writeLine("{");
+
+        ctx.writer().writeLine(formatter.format(formatString));
+
+        ctx.writer().writeLine("}");
+
+        return true;
     }
 
 }

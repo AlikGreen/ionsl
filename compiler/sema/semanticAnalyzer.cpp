@@ -111,6 +111,8 @@ namespace ionsl
 
     TypeId SemanticAnalyzer::checkCallExpr(Expression*& slot, CallExpr &expression, const SemaContext& ctx)
     {
+        checkExpression(expression.callee, ctx);
+
         if (auto* identifier = expression.callee->as<IdentifierExpr>())
         {
             auto* typeSyntax = m_module.arena().create<NamedTypeSyntax>();
@@ -141,6 +143,7 @@ namespace ionsl
         {
             return checkMethodCall(expression, *fieldAccess, ctx);
         }
+
 
         return TypeId::Error;
     }
@@ -210,7 +213,7 @@ namespace ionsl
 
         if(bestCandidate.decl == nullptr)
         {
-            m_module.diagnostics().error(expression.span, "no matching function for call to '{}'", identifier.name.string(m_symbols));
+            error(ctx, expression.span, "no matching function for call to '{}'", identifier.name.string(m_symbols));
             return TypeId::Error;
         }
 
@@ -461,9 +464,13 @@ namespace ionsl
 
             return m_typeSystem.types().getPrimitiveType(vectorType->scalarType);
         }
+        if (const auto genericType = objType.as<GenericType>())
+        {
+            // TODO check interfaces for the field
+            return m_typeSystem.types().getGenericType(genericType->declId);
+        }
 
-        error(ctx, expression.span, "cannot access member '{}' on non-aggregate type",
-          m_symbols.get(expression.memberName));
+        error(ctx, expression.span, "cannot access member '{}' on non-aggregate type", m_symbols.get(expression.memberName));
         return TypeId::Error;
     }
 
@@ -1123,13 +1130,16 @@ namespace ionsl
 
         StructDecl* concreteStruct = genericStruct.clone(m_module.arena());
         concreteStruct->id = m_declAllocator.allocate();
+        concreteStruct->instantiationInfo = InstantiationInfo{genericStruct.id, typeArgs};
         concreteStruct->genericParams.clear();
 
         m_structInstCache.emplace(key, concreteStruct);
         m_module.structInstances().push_back(concreteStruct);
+        m_declTable.registerDecl(*concreteStruct);
 
-        checkStructDeclSignature(*concreteStruct, ctx);
-        checkStructDecl(*concreteStruct, ctx);
+
+        checkDeclarationSignature(*concreteStruct, ctx);
+        checkDeclaration(*concreteStruct, ctx);
 
         return concreteStruct;
     }
@@ -1155,13 +1165,15 @@ namespace ionsl
         FunctionDecl* concreteFunc = genericFunction.clone(m_module.arena());
         concreteFunc->id = m_declAllocator.allocate();
         concreteFunc->name = newName;
+        concreteFunc->instantiationInfo = InstantiationInfo{genericFunction.id, typeArgs};
         concreteFunc->genericParams.clear();
 
         m_funcInstCache.emplace(key, concreteFunc);
         m_module.functionInstances().push_back(concreteFunc);
+        m_declTable.registerDecl(*concreteFunc);
 
-        checkFunctionDeclSignature(*concreteFunc, ctx);
-        checkBlockStmt(*concreteFunc->body, ctx.withExpectedReturnType(concreteFunc->returnType->resolvedType));
+        checkDeclarationSignature(*concreteFunc, ctx);
+        checkDeclaration(*concreteFunc, ctx);
 
         return concreteFunc;
     }

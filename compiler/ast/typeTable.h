@@ -9,6 +9,7 @@ class TypeTable
 {
 public:
     TypeTable();
+    // TODO write const functions for each
     TypeId getPrimitiveType(PrimitiveKind kind);
 
     TypeId getVectorType(PrimitiveKind scalarKind, uint32_t dimension);
@@ -16,6 +17,7 @@ public:
     TypeId getArrayType(TypeId elementType, std::optional<uint32_t> size);
 
     TypeId getStructType(DeclId id);
+    TypeId getStructType(DeclId id) const;
     TypeId getInterfaceType(DeclId id);
     TypeId getResourceType(DeclId id, TypeId containedType);
     TypeId getEnumType(DeclId id);
