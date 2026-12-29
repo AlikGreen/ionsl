@@ -236,6 +236,7 @@ namespace ionsl
             }
 
             identifier.decl = funcDecl->id;
+            expression.functionDecl = funcDecl->id;
             return funcDecl->returnType->resolvedType;
         }
 
@@ -259,6 +260,7 @@ namespace ionsl
             return TypeId::Error;
         }
 
+        expression.functionDecl = functionDecl->id;
         return functionDecl->returnType->resolvedType;
     }
 

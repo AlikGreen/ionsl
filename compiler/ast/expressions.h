@@ -69,6 +69,7 @@ public:
     Expression* callee{};
     std::vector<Expression*> args{};
     std::vector<TypeArgument*> genericArgs{};
+    DeclId functionDecl = DeclId::Error;
 
     CallExpr* clone(Arena &arena) const override;
 };
