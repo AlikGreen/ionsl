@@ -3,7 +3,6 @@
 
 #include "IRIDs.h"
 #include "IRInstructions.h"
-#include "irStatement.h"
 #include "../ast/symbol.h"
 
 namespace ionsl
@@ -12,29 +11,7 @@ namespace ionsl
     {
         BlockId id;
         std::vector<IRInstruction> instructions;
-        std::vector<IRStatement> statements;
-        IRStatement terminator;
-
-        // TODO improve
-        PlaceId findVar(SymbolId name)
-        {
-            for (const auto& statement : statements)
-            {
-                auto declStmt = std::get_if<IRDeclaration>(&statement);
-                if (!declStmt) continue;
-
-                for (const auto& instruction : instructions)
-                {
-                    auto varInst = std::get_if<IRVariable>(&instruction);
-                    if (!varInst) continue;
-
-                    if (varInst->name == name && varInst->id == declStmt->id)
-                        return declStmt->id;
-                }
-            }
-
-            return PlaceId::Error;
-        }
+        std::optional<IRTerminator> terminator;
     };
 
     struct IRParameter
@@ -47,10 +24,12 @@ namespace ionsl
     struct IRFunction
     {
         FunctionId id;
-
         SymbolId name;
+
         TypeId returnType;
         std::vector<IRParameter> parameters;
-        BlockId body;
+
+        BlockId entry;
+        std::vector<IRBlock> blocks;
     };
 }

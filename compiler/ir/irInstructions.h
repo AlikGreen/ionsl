@@ -57,7 +57,7 @@ namespace ionsl
     struct IRCall
     {
         ValueId result;
-        TypeId returnType;
+        TypeId type;
         FunctionId function;
         std::vector<ValueId> arguments;
 
@@ -80,6 +80,38 @@ namespace ionsl
         TypeId resultType;
     };
 
+    struct IRBranch
+    {
+        BlockId block;
+    };
 
-    using IRInstruction = std::variant<IRConstant, IRBinary, IRUnary, IRLoad, IRStore, IRCall, IRAtomic, IRCast, IRVariable>;
+    struct IRConditionalBranch
+    {
+        ValueId condition;
+        BlockId thenBlock;
+        BlockId elseBlock;
+    };
+
+    struct IRReturn
+    {
+        std::optional<ValueId> value;
+    };
+
+    struct IRUnreachable { };
+
+
+    using IRInstruction = std::variant<
+        IRConstant,
+        IRBinary,
+        IRUnary,
+        IRLoad,
+        IRStore,
+        IRCall,
+        IRAtomic,
+        IRCast,
+        IRVariable,
+        IRBranch,
+        IRConditionalBranch>;
+
+    using IRTerminator = std::variant<IRReturn, IRBranch, IRConditionalBranch, IRUnreachable>;
 }

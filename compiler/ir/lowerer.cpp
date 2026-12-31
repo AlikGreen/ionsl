@@ -1,5 +1,6 @@
 #include "lowerer.h"
 
+#include "irStructuredInfo.h"
 #include "../ast/declarations.h"
 #include "../ast/statements.h"
 
@@ -12,278 +13,252 @@ namespace ionsl
         return output;
     }
 
-    void Lowerer::lowerDecl(const Declaration &decl, LowerContext &ctx)
+    void Lowerer::lowerDecl(const Declaration &decl)
     {
         if (const auto* functionDecl = decl.as<FunctionDecl>())
-            lowerFunctionDecl(*functionDecl, ctx);
+            lowerFunctionDecl(*functionDecl);
         // else if (const auto* structDecl = decl.as<StructDecl>())
-        //     lowerStructDecl(*structDecl, ctx);
+        //     lowerStructDecl(*structDecl);
         else if (const auto* valueDecl = decl.as<ValueDecl>())
-        {
-            const PlaceId id = lowerValueDecl(*valueDecl, ctx);
-            ctx.getBlock()->statements.push_back(IRDeclaration{id});
-        }
+            lowerValueDecl(*valueDecl);
         // else if (const auto* enumDecl = decl.as<EnumDecl>())
-        //     lowerEnumDecl(*enumDecl, ctx);
+        //     lowerEnumDecl(*enumDecl);
     }
 
-    FunctionId Lowerer::lowerFunctionDecl(const FunctionDecl &decl, LowerContext &ctx)
+    void Lowerer::lowerFunctionDecl(const FunctionDecl &decl)
     {
-        IRFunction function;
-        function.id = ctx.output().nextId<FunctionId>();
-        function.name = decl.name;
-
+        std::vector<IRParameter> parameters;
         for (const auto* param : decl.params)
         {
-            IRParameter outParam;
-            outParam.name = param->name;
-            outParam.id = ctx.output().nextId<PlaceId>();
-            outParam.type = param->type->resolvedType;
-            function.parameters.push_back(outParam);
+            auto outParam = m_builder.createParameter(param->name, param->type->resolvedType);
+            parameters.push_back(outParam);
         }
 
+        m_builder.beginFunction(decl.name, decl.returnType->resolvedType, parameters);
 
-        IRBlock& block = ctx.output().createBlock();
-        function.body = block.id;
+        const BlockId entryBlock = m_builder.createBlock();
 
-        const auto result = lowerBlockStmt(*decl.body, ctx.forBlock(block.id));
-        if (result.reachable)
+        lowerBlockStmt(*decl.body);
+        if (!m_builder.currentBlock().terminator)
         {
-            ctx.output().findBlock(result.exitBlock)->terminator = IRReturn{ std::nullopt };
+            m_builder.currentBlock().terminator = IRReturn{};
         }
 
-        ctx.output().functions().push_back(function);
-
-        return function.id;
+        m_builder.endFunction(entryBlock);
     }
 
-    PlaceId Lowerer::lowerValueDecl(const ValueDecl &decl, const LowerContext &ctx)
+    PlaceId Lowerer::lowerValueDecl(const ValueDecl &decl)
     {
-        IRVariable var{};
-        var.id = ctx.output().nextId<PlaceId>();
-        var.name = decl.name;
-        var.type = decl.type->resolvedType;
-
-        ctx.getBlock()->instructions.emplace_back(var);
-        return var.id;
+        return m_builder.addVariable(decl.name, decl.type->resolvedType);
     }
 
 
-    LowerResult Lowerer::lowerStmt(const Statement &stmt, const LowerContext &ctx)
+    void Lowerer::lowerStmt(const Statement &stmt)
     {
         if(const auto exprStmt = stmt.as<ExprStmt>())
-        {
-            const ValueId  id = lowerExpr(*exprStmt->expr, ctx);
-            ctx.getBlock()->statements.emplace_back(IRExpression{id});
-            return LowerResult {
-                ctx.block(),
-                true,
-            };
-        }
-        if(const auto declStmt = stmt.as<DeclStmt>())
-        {
-            if (const auto valueDecl = declStmt->decl->as<ValueDecl>())
-            {
-                const PlaceId id = lowerValueDecl(*valueDecl, ctx);
-                ctx.getBlock()->statements.emplace_back(IRDeclaration{id});
-                return LowerResult {
-                    ctx.block(),
-                    true,
-                };
-            }
-        }
-        if(const auto blockStmt = stmt.as<BlockStmt>())
-            return lowerBlockStmt(*blockStmt, ctx);
-        if(const auto ifStmt = stmt.as<IfStmt>())
-            return lowerIfStmt(*ifStmt, ctx);
-        if(const auto whileStmt = stmt.as<WhileStmt>())
-            return lowerWhileStmt(*whileStmt, ctx);
-        if(const auto forStmt = stmt.as<ForStmt>())
-            return lowerForStmt(*forStmt, ctx);
-        if(const auto returnStmt = stmt.as<ReturnStmt>())
-            return lowerReturnStmt(*returnStmt, ctx);
-        if(stmt.is<BreakStmt>())
-            return lowerBreakStmt(ctx);
-        if(stmt.is<ContinueStmt>())
-            return lowerContinueStmt(ctx);
-
-        // TODO error
-        return LowerResult {
-            ctx.block(),
-            false,
-        };
+            lowerExpr(*exprStmt->expr);
+        else if(const auto declStmt = stmt.as<DeclStmt>())
+            lowerDecl(*declStmt->decl);
+        else if(const auto blockStmt = stmt.as<BlockStmt>())
+            lowerBlockStmt(*blockStmt);
+        else if(const auto ifStmt = stmt.as<IfStmt>())
+            lowerIfStmt(*ifStmt);
+        else if(const auto whileStmt = stmt.as<WhileStmt>())
+            lowerWhileStmt(*whileStmt);
+        else if(const auto forStmt = stmt.as<ForStmt>())
+            lowerForStmt(*forStmt);
+        else if(const auto returnStmt = stmt.as<ReturnStmt>())
+            lowerReturnStmt(*returnStmt);
+        else if(stmt.is<BreakStmt>())
+            lowerBreakStmt();
+        else if(stmt.is<ContinueStmt>())
+            return lowerContinueStmt();
     }
 
-    LowerResult Lowerer::lowerIfStmt(const IfStmt &stmt, const LowerContext &ctx)
+    void Lowerer::lowerIfStmt(const IfStmt &stmt)
     {
         IRConditionalBranch branch;
-        branch.condition = lowerExpr(*stmt.condition, ctx);
+        branch.condition = lowerExpr(*stmt.condition);
 
-        const BlockId thenBlock = ctx.output().createBlock().id;
-        BlockId elseBlock;
-        const BlockId mergeBlock = ctx.output().createBlock().id;
+        const BlockId thenBlock = m_builder.createBlock();
+
+        BlockId elseBlock = BlockId::Error;
+        const BlockId mergeBlock = m_builder.createBlock();
 
         if (stmt.elseBranch)
-            elseBlock = ctx.output().createBlock().id;
+            elseBlock = m_builder.createBlock();
         else
             elseBlock = mergeBlock;
 
-        const LowerResult thenResult = lowerStmt(*stmt.thenBranch, ctx.forBlock(thenBlock));
-        std::optional<LowerResult> elseResult;
+        m_builder.setInsertBlock(thenBlock);
+        lowerStmt(*stmt.thenBranch);
+
+        bool thenContinues = !m_builder.currentBlock().terminator.has_value();
+        bool elseContinues = true;
 
         if (stmt.elseBranch)
-            elseResult = lowerStmt(*stmt.elseBranch, ctx.forBlock(elseBlock));
+        {
+            m_builder.setInsertBlock(elseBlock);
+            lowerStmt(*stmt.elseBranch);
+            elseContinues = !m_builder.currentBlock().terminator.has_value();
+        }
 
-        bool thenContinues = thenResult.reachable;
-        bool elseContinues = !elseResult || elseResult->reachable;
+        if (thenContinues)
+        {
+            m_builder.setInsertBlock(thenBlock);
+            m_builder.currentBlock().terminator = IRBranch{ mergeBlock };
+        }
+
+        if (elseBlock != BlockId::Error && elseContinues)
+        {
+            m_builder.setInsertBlock(elseBlock);
+            m_builder.currentBlock().terminator = IRBranch{ mergeBlock };
+        }
 
         if (!thenContinues && !elseContinues)
-            return { ctx.block(), false };
-
-        if (thenResult.reachable)
-            ctx.output().findBlock(thenResult.exitBlock)->terminator = IRBranch{ mergeBlock };
-
-
-        if (elseResult && elseResult->reachable)
-            ctx.output().findBlock(elseResult->exitBlock)->terminator = IRBranch{ mergeBlock };
-
-        return { mergeBlock, true };
+        {
+            m_builder.setInsertBlock(mergeBlock);
+            m_builder.currentBlock().terminator = IRUnreachable{};
+        }
     }
 
-    LowerResult Lowerer::lowerReturnStmt(const ReturnStmt& stmt, const LowerContext& ctx)
+    void Lowerer::lowerReturnStmt(const ReturnStmt& stmt)
     {
         std::optional<ValueId> value;
 
         if (stmt.expr)
         {
-            value = lowerExpr(*stmt.expr, ctx);
+            value = lowerExpr(*stmt.expr);
         }
 
-        ctx.output().findBlock(ctx.block())->terminator = IRReturn
+        IRReturn irReturn
         {
             .value = value
         };
 
-        return {
-            .exitBlock = ctx.block(),
-            .reachable = false
-        };
+        m_builder.currentBlock().terminator = irReturn;
     }
 
-    LowerResult Lowerer::lowerWhileStmt(const WhileStmt &stmt, const LowerContext &ctx)
+    void Lowerer::lowerWhileStmt(const WhileStmt &stmt)
     {
-        IRWhile irWhile{};
-        irWhile.condition = lowerExpr(*stmt.condition, ctx);
+        BlockId exitBlock = m_builder.createBlock();
 
-        IRBlock& block = ctx.output().createBlock();
-        LowerResult result = lowerBlockStmt(*stmt.body, ctx.forBlock(block.id));
+        BlockId bodyBlock = m_builder.createBlock();
+        m_builder.setInsertBlock(bodyBlock);
+        lowerBlockStmt(*stmt.body);
 
-        irWhile.body = block.id;
-
-        ctx.getBlock()->statements.emplace_back(irWhile);
-
-        return {
-            result.exitBlock,
-            result.reachable // FIXME continue is not reachable
-        };
-    }
-
-    LowerResult Lowerer::lowerForStmt(const ForStmt &stmt, const LowerContext &ctx)
-    {
-        IRFor irFor{};
-        // TODO make sure is decl
-        irFor.initializer = lowerValueDecl(*stmt.init->as<DeclStmt>()->decl->as<ValueDecl>(), ctx);
-        irFor.condition = lowerExpr(*stmt.condition, ctx);
-
-        IRBlock& block = ctx.output().createBlock();
-        LowerResult result = lowerBlockStmt(*stmt.body, ctx.forBlock(block.id));
-
-        irFor.body = block.id;
-
-        ctx.getBlock()->statements.emplace_back(irFor);
-
-        return {
-            result.exitBlock,
-            result.reachable // FIXME continue is not reachable
-        };
-    }
-
-    LowerResult Lowerer::lowerContinueStmt(const LowerContext &ctx)
-    {
-        ctx.output().findBlock(ctx.block())->terminator = IRContinue{};
-
-        return {
-            .exitBlock = ctx.block(),
-            .reachable = false
-        };
-    }
-
-    LowerResult Lowerer::lowerBreakStmt(const LowerContext &ctx)
-    {
-        ctx.output().findBlock(ctx.block())->terminator = IRBreak{};
-
-        return {
-            .exitBlock = ctx.block(),
-            .reachable = false
-        };
-    }
-
-    LowerResult Lowerer::lowerBlockStmt(const BlockStmt &stmt, const LowerContext &ctx)
-    {
-        BlockId currentBlock = ctx.block();
-
-        for (const auto* statement : stmt.statements)
+        // todo deal with continues and breaks
+        if (!m_builder.currentBlock().terminator)
         {
-           const LowerResult result = lowerStmt(*statement, ctx.forBlock(currentBlock));
-
-            if (!result.reachable)
-            {
-                return { result.exitBlock, false };
-            }
-
-            currentBlock = result.exitBlock;
+            m_builder.currentBlock().terminator = IRBranch{ exitBlock };
         }
 
-        return { currentBlock, true };
+
+        BlockId continueBlock = m_builder.createBlock();
+        m_builder.setInsertBlock(continueBlock);
+        ValueId condition = lowerExpr(*stmt.condition);
+        m_builder.currentBlock().terminator = IRConditionalBranch{ condition, bodyBlock, exitBlock };
+
+        IRLoopInfo info;
+        info.continueBlock = continueBlock;
+        info.mergeBlock = exitBlock;
+
+        m_builder.setInsertBlock(exitBlock);
     }
 
-    ValueId Lowerer::lowerExpr(const Expression &expr, const LowerContext &ctx)
+    void Lowerer::lowerForStmt(const ForStmt &stmt)
+    {
+        BlockId exitBlock = m_builder.createBlock();
+        BlockId initBlock = m_builder.createBlock();
+        BlockId conditionBlock = m_builder.createBlock();
+        BlockId continueBlock = m_builder.createBlock(); // increment
+        BlockId bodyBlock = m_builder.createBlock();
+
+        m_builder.setInsertBlock(initBlock);
+        lowerStmt(*stmt.init);
+        m_builder.currentBlock().terminator = IRBranch{ conditionBlock };
+
+        m_builder.setInsertBlock(initBlock);
+        const ValueId condition = lowerExpr(*stmt.condition);
+        m_builder.currentBlock().terminator = IRConditionalBranch{ condition, bodyBlock, exitBlock };
+
+        m_builder.setInsertBlock(continueBlock);
+        lowerExpr(*stmt.increment);
+        m_builder.currentBlock().terminator = IRBranch{ conditionBlock };
+
+        m_builder.setInsertBlock(bodyBlock);
+        lowerBlockStmt(*stmt.body);
+
+        // TODO deal with continues and breaks
+        if (!m_builder.currentBlock().terminator)
+        {
+            m_builder.currentBlock().terminator = IRBranch{ exitBlock };
+        }
+
+
+        // TODO do something with this
+        IRLoopInfo info;
+        info.continueBlock = continueBlock;
+        info.mergeBlock = exitBlock;
+
+        m_builder.setInsertBlock(exitBlock);
+    }
+
+    void Lowerer::lowerContinueStmt()
+    {
+        // TODO use look contexts/scopes to get continue block
+        m_builder.currentBlock().terminator = IRBranch{ continueBlock };
+    }
+
+    void Lowerer::lowerBreakStmt()
+    {
+        // TODO use look contexts/scopes to get exit block
+        m_builder.currentBlock().terminator = IRBranch{ exitBlock };
+    }
+
+    void Lowerer::lowerBlockStmt(const BlockStmt &stmt)
+    {
+        for (const auto* statement : stmt.statements)
+        {
+           lowerStmt(*statement);
+
+            if (m_builder.currentBlock().terminator)
+                return; // already terminated
+        }
+    }
+
+    ValueId Lowerer::lowerExpr(const Expression &expr)
     {
         if(auto* binaryExpr = expr.as<BinaryExpr>())
-            return lowerBinaryExpr(*binaryExpr, ctx);
+            return lowerBinaryExpr(*binaryExpr);
         if(auto* unaryExpr = expr.as<UnaryExpr>())
-            return lowerUnaryExpr(*unaryExpr, ctx);
+            return lowerUnaryExpr(*unaryExpr);
         if(auto* callExpr = expr.as<CallExpr>())
-            return lowerCallExpr(*callExpr, ctx);
+            return lowerCallExpr(*callExpr);
         if(auto* identifierExpr = expr.as<IdentifierExpr>())
-            return lowerIdentifierExpr(*identifierExpr, ctx);
+            return lowerIdentifierExpr(*identifierExpr);
         // if(auto* indexExpr = expr.as<IndexExpr>())
-        //     return lowerIndexExpr(*indexExpr, ctx);
+        //     return lowerIndexExpr(*indexExpr);
         if(auto* literalExpr = expr.as<LiteralExpr>())
-            return lowerLiteralExpr(*literalExpr, ctx);
+            return lowerLiteralExpr(*literalExpr);
         // if(auto* fieldAccessExpr = expr.as<FieldAccessExpr>())
-        //     return lowerFieldAccessExpr(expression, *fieldAccessExpr, ctx);
+        //     return lowerFieldAccessExpr(expression, *fieldAccessExpr);
         // if(auto* conversionExpr = expr.as<ConversionExpr>())
-        //     return lowerConversionExpr(*conversionExpr, ctx);
+        //     return lowerConversionExpr(*conversionExpr);
         // if(auto* constructExpr = expr.as<ConstructExpr>())
         //     return constructExpr->type->resolvedType;
 
         return ValueId::Error;
     }
 
-    ValueId Lowerer::lowerBinaryExpr(const BinaryExpr &expr, const LowerContext &ctx)
+    ValueId Lowerer::lowerBinaryExpr(const BinaryExpr &expr)
     {
         if (!isAssignment(expr.op))
         {
-            IRBinary binary{};
-            binary.op = expr.op;
-            binary.lhs = lowerExpr(*expr.left, ctx);
-            binary.rhs = lowerExpr(*expr.right, ctx);
-            binary.result = ctx.output().nextId<ValueId>();
-
-            ctx.getBlock()->instructions.emplace_back(binary);
-
-            return binary.result;
+            ValueId lhs = lowerExpr(*expr.left);
+            ValueId rhs = lowerExpr(*expr.right);
+            ValueId result = m_builder.addBinary(lhs, rhs, expr.op);
+            return result;
         }
 
         ValueId value;
@@ -291,124 +266,98 @@ namespace ionsl
 
         if (expr.op != BinaryOp::Assign)
         {
-            IRBinary binary{};
-            binary.op = withoutAssignment(expr.op);
-            binary.lhs = lowerExpr(*expr.left, ctx);
-            binary.rhs = lowerExpr(*expr.right, ctx);
-            binary.result = ctx.output().nextId<ValueId>();
+            ValueId lhs = lowerExpr(*expr.left);
+            ValueId rhs = lowerExpr(*expr.right);
+            value = m_builder.addBinary(lhs, rhs, withoutAssignment(expr.op));
 
-            ctx.getBlock()->instructions.emplace_back(binary);
-
-            value = binary.result;
             type = expr.resultType;
         }else
         {
-            value = lowerExpr(*expr.right, ctx);
+            value = lowerExpr(*expr.right);
             type = expr.right->resultType;
         }
 
 
         IRStore store{};
-        store.dst = lowerPlace(*expr.left, ctx);
+        store.dst = lowerPlace(*expr.left);
         store.value = value;
         store.type = type;
 
-        ctx.getBlock()->instructions.emplace_back(store);
-
+        m_builder.addInstruction(store);
         return store.value;
     }
 
-    ValueId Lowerer::lowerUnaryExpr(const UnaryExpr &expr, const LowerContext &ctx)
+    ValueId Lowerer::lowerUnaryExpr(const UnaryExpr &expr)
     {
-        IRUnary unary;
-        unary.op = expr.op;
-        unary.operand = lowerExpr(*expr.operand, ctx);
+        const ValueId operand = lowerExpr(*expr.operand);
+        const ValueId result = m_builder.addUnary(operand, expr.op);
 
-        unary.result = ctx.output().nextId<ValueId>();
-
-        ctx.getBlock()->instructions.emplace_back(unary);
-
-        return unary.result;
+        return result;
     }
 
-    ValueId Lowerer::lowerCallExpr(const CallExpr &expr, const LowerContext &ctx)
+    ValueId Lowerer::lowerCallExpr(const CallExpr &expr)
     {
-        IRCall call{};
-        call.returnType = expr.resultType;
-        call.function = m_functions.at(expr.functionDecl);
+        FunctionId function = m_functions.at(expr.functionDecl);
+        std::vector<ValueId> args;
 
         for (const auto arg : expr.args)
         {
-            call.arguments.push_back(lowerExpr(*arg, ctx));
+            args.push_back(lowerExpr(*arg));
         }
 
-        call.result = ctx.output().nextId<ValueId>();
-
-        ctx.getBlock()->instructions.emplace_back(call);
-
-        return call.result;
+        return m_builder.addCall(expr.resultType, function, args);
     }
 
-    ValueId Lowerer::lowerLiteralExpr(const LiteralExpr &expr, const LowerContext &ctx)
+    ValueId Lowerer::lowerLiteralExpr(const LiteralExpr &expr)
     {
-        IRConstant constant{};
-        constant.type = expr.resultType;
-        constant.value = expr.value;
-
-        constant.result = ctx.output().nextId<ValueId>();
-
-        ctx.getBlock()->instructions.emplace_back(constant);
-
-        return constant.result;
+        return m_builder.addConstant(expr.resultType, expr.value);
     }
 
-    ValueId Lowerer::lowerIdentifierExpr(const IdentifierExpr &expr, const LowerContext &ctx)
+    ValueId Lowerer::lowerIdentifierExpr(const IdentifierExpr &expr)
     {
         auto decl = m_decls.get(expr.decl);
 
         if (auto valDecl = decl->as<ValueDecl>())
         {
-            IRLoad load;
-            load.result = ctx.output().nextId<ValueId>();
-            load.src = ctx.getBlock()->findVar(valDecl->name);
-            load.type = valDecl->type->resolvedType;
-            return load.result;
+            const PlaceId src = findVar(valDecl->name);
+            const TypeId type = valDecl->type->resolvedType;
+            return m_builder.addLoad(src, type);
         }
 
         return ValueId::Error;
     }
 
-    PlaceId Lowerer::lowerPlace(const Expression &expr, const LowerContext &ctx)
+    PlaceId Lowerer::lowerPlace(const Expression &expr)
     {
         // if(auto* binaryExpr = expr.as<BinaryExpr>())
-        //     return lowerBinaryPlace(*binaryExpr, ctx);
+        //     return lowerBinaryPlace(*binaryExpr);
         // if(auto* unaryExpr = expr.as<UnaryExpr>())
-        //     return lowerUnaryPlace(*unaryExpr, ctx);
+        //     return lowerUnaryPlace(*unaryExpr);
         // if(auto* callExpr = expr.as<CallExpr>())
-        //     return lowerCallPlace(*callExpr, ctx);
+        //     return lowerCallPlace(*callExpr);
         if(auto* identifierExpr = expr.as<IdentifierExpr>())
-            return lowerIdentifierPlace(*identifierExpr, ctx);
+            return lowerIdentifierPlace(*identifierExpr);
         // if(auto* indexExpr = expr.as<IndexExpr>())
-        //     return lowerIndexExpr(*indexExpr, ctx);
+        //     return lowerIndexExpr(*indexExpr);
         // if(auto* literalExpr = expr.as<LiteralExpr>())
-        //     return lowerLiteralExpr(*literalExpr, ctx);
+        //     return lowerLiteralExpr(*literalExpr);
         // if(auto* fieldAccessExpr = expr.as<FieldAccessExpr>())
-        //     return lowerFieldAccessExpr(expression, *fieldAccessExpr, ctx);
+        //     return lowerFieldAccessExpr(expression, *fieldAccessExpr);
         // if(auto* conversionExpr = expr.as<ConversionExpr>())
-        //     return lowerConversionExpr(*conversionExpr, ctx);
+        //     return lowerConversionExpr(*conversionExpr);
         // if(auto* constructExpr = expr.as<ConstructExpr>())
         //     return constructExpr->type->resolvedType;
 
         return PlaceId::Error;
     }
 
-    PlaceId Lowerer::lowerIdentifierPlace(const IdentifierExpr &expr, const LowerContext &ctx)
+    PlaceId Lowerer::lowerIdentifierPlace(const IdentifierExpr &expr)
     {
         auto decl = m_decls.get(expr.decl);
 
         if (const auto valDecl = decl->as<ValueDecl>())
         {
-            return ctx.getBlock()->findVar(valDecl->name);
+            return findVar(valDecl->name);
         }
 
         return PlaceId::Error;
