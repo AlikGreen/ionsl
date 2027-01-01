@@ -16,7 +16,7 @@ namespace ionsl
         template<typename T>
         T nextId()
         {
-            return T{m_nextIds[typeid(T)]++};
+            return T{++m_nextIds[typeid(T)]};
         }
     private:
         std::vector<IRFunction> m_functions;

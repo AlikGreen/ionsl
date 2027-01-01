@@ -2,15 +2,19 @@
 
 #include "irStructuredInfo.h"
 #include "../ast/declarations.h"
+#include "../ast/module.h"
 #include "../ast/statements.h"
 
 namespace ionsl
 {
     IRModule Lowerer::lower(const Module& input)
     {
-        IRModule output;
+        for (const auto decl : input.allDeclarations())
+        {
+            lowerDecl(*decl);
+        }
 
-        return output;
+        return m_builder.module();
     }
 
     void Lowerer::lowerDecl(const Declaration &decl)
@@ -27,6 +31,9 @@ namespace ionsl
 
     void Lowerer::lowerFunctionDecl(const FunctionDecl &decl)
     {
+        // FIXME
+        if (!decl.body) return;
+
         std::vector<IRParameter> parameters;
         for (const auto* param : decl.params)
         {
@@ -37,7 +44,7 @@ namespace ionsl
         m_builder.beginFunction(decl.name, decl.returnType->resolvedType, parameters);
 
         const BlockId entryBlock = m_builder.createBlock();
-
+        m_builder.setInsertBlock(entryBlock);
         lowerBlockStmt(*decl.body);
         if (!m_builder.currentBlock().terminator)
         {

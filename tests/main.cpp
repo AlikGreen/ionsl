@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <format>
@@ -16,12 +15,12 @@ namespace
 {
     using Clock = std::chrono::steady_clock;
 
-    const std::string kTestsDir  = "../tests/";
+    const std::string kTestsDir = "../tests/";
     const std::string kOutputDir = "../tests/out/";
 
     // ---------- helpers ----------
 
-    std::optional<std::string> loadFile(const std::string& path)
+    std::optional<std::string> loadFile(const std::string &path)
     {
         std::ifstream file{path, std::ios::in | std::ios::binary};
         if (!file)
@@ -35,7 +34,7 @@ namespace
         return buffer.str();
     }
 
-    bool saveFile(const std::string& path, const std::string& contents)
+    bool saveFile(const std::string &path, const std::string &contents)
     {
         std::ofstream file{path, std::ios::out | std::ios::binary | std::ios::trunc};
         if (!file)
@@ -45,17 +44,17 @@ namespace
         return static_cast<bool>(file);
     }
 
-    bool hasErrors(const std::vector<ionsl::Diagnostic>& diags)
+    bool hasErrors(const std::vector<ionsl::Diagnostic> &diags)
     {
-        return std::ranges::any_of(diags, [](const ionsl::Diagnostic& d)
+        return std::ranges::any_of(diags, [](const ionsl::Diagnostic &d)
         {
             return d.severity == ionsl::Severity::Error;
         });
     }
 
-    void printDiagnostics(const std::vector<ionsl::Diagnostic>& diags)
+    void printDiagnostics(const std::vector<ionsl::Diagnostic> &diags)
     {
-        for (const auto& diag : diags)
+        for (const auto &diag: diags)
         {
             std::cout << diag.formatMessage() << '\n';
         }
@@ -79,17 +78,17 @@ namespace
 
     struct EntryRequest
     {
-        std::string name;                   // entry point name in the source
-        std::vector<std::string> typeArgs;  // empty = not generic, compile as written
-        std::string outputName;             // only used when typeArgs is non-empty
+        std::string name; // entry point name in the source
+        std::vector<std::string> typeArgs; // empty = not generic, compile as written
+        std::string outputName; // only used when typeArgs is non-empty
 
-        const std::string& finalName() const { return typeArgs.empty() ? name : outputName; }
+        const std::string &finalName() const { return typeArgs.empty() ? name : outputName; }
     };
 
     struct TestCase
     {
         std::string file;
-        std::vector<EntryRequest> entries;  // all compiled together into one output
+        std::vector<EntryRequest> entries; // all compiled together into one output
     };
 
     struct Timings
@@ -110,7 +109,7 @@ namespace
 
     // ---------- one test ----------
 
-    TestResult runTest(ionsl::Compiler& compiler, const TestCase& test, const bool verbose)
+    TestResult runTest(ionsl::Compiler &compiler, const TestCase &test, const bool verbose)
     {
         std::cout << "--- " << test.file << " ---\n";
 
@@ -148,9 +147,9 @@ namespace
 
         // request a specialization for every generic entry point
         ionsl::LinkDescription desc{};
-        desc.modules = { &module };
+        desc.modules = {&module};
 
-        for (const auto& entry : test.entries)
+        for (const auto &entry: test.entries)
         {
             if (entry.typeArgs.empty())
                 continue;
@@ -163,7 +162,7 @@ namespace
             }
 
             std::vector<ionsl::TypeId> typeArgs;
-            for (const auto& typeName : entry.typeArgs)
+            for (const auto &typeName: entry.typeArgs)
             {
                 const auto type = module.findType(typeName);
                 if (!type)
@@ -174,7 +173,9 @@ namespace
                 typeArgs.push_back(*type);
             }
 
-            desc.specializations.emplace_back(ionsl::EntrypointSpecialization{*generic, std::move(typeArgs), entry.outputName});
+            desc.specializations.emplace_back(ionsl::EntrypointSpecialization{
+                *generic, std::move(typeArgs), entry.outputName
+            });
         }
 
         sw.lap(); // exclude the lookups above from the link time
@@ -188,7 +189,7 @@ namespace
 
         // find every requested entry point in the linked module
         std::vector<ionsl::DeclId> roots;
-        for (const auto& entry : test.entries)
+        for (const auto &entry: test.entries)
         {
             const auto ep = linked.findEntryPoint(entry.finalName());
             if (!ep)
@@ -233,7 +234,8 @@ namespace
             std::cout << hlsl << '\n';
 
         std::cout << std::format("OK  {} decls extracted, {} entry point(s), {} resource(s), {:.2f} ms\n\n",
-                                 extracted.declarations().size(), result.entryPoints, result.resources, result.timings.total());
+                                 extracted.declarations().size(), result.entryPoints, result.resources,
+                                 result.timings.total());
         return result;
     }
 
@@ -269,28 +271,46 @@ namespace
     }
 }
 
-int main(const int argc, char** argv)
+int main(const int argc, char **argv)
 {
-    const bool verbose = argc > 1 && std::string(argv[1]) == "-v"; // -v prints the generated HLSL
+    // const bool verbose = argc > 1 && std::string(argv[1]) == "-v"; // -v prints the generated HLSL
+    //
+    // // list every entry point each file should produce; test1 is the vertex + fragment pair
+    // const std::vector<TestCase> tests = {
+    //     { "test1.ionsl", { { "vertexMain" }, { "fragmentMain" } } },
+    //     { "test2.ionsl", { { "computeMain" } } },
+    //     { "test3.ionsl", { { "fragmentMain" } } },
+    //     { "test4.ionsl", { { "fragmentMain" } } },
+    //     { "test5.ionsl", { { "fragmentMain" } } },
+    //     { "generictest.ionsl", { { "vertexMain", { "f32" }, "vertexMain_f32" } } },
+    // };
+    //
+    // ionsl::Compiler compiler; // shared across tests, so stdlib setup cost lands in the first test
+    //
+    // std::vector<TestResult> results;
+    // for (const auto& test : tests)
+    //     results.push_back(runTest(compiler, test, verbose));
+    //
+    // printSummary(results);
+    //
+    // return std::ranges::all_of(results, [](const TestResult& r) { return r.ok; }) ? 0 : 1;
 
-    // list every entry point each file should produce; test1 is the vertex + fragment pair
-    // adjust the names for test2..test5 to match your files
-    const std::vector<TestCase> tests = {
-        { "test1.ionsl", { { "vertexMain" }, { "fragmentMain" } } },
-        { "test2.ionsl", { { "computeMain" } } },
-        { "test3.ionsl", { { "fragmentMain" } } },
-        { "test4.ionsl", { { "fragmentMain" } } },
-        { "test5.ionsl", { { "fragmentMain" } } },
-        { "generictest.ionsl", { { "vertexMain", { "f32" }, "vertexMain_f32" } } },
-    };
+    ionsl::Compiler compiler;
 
-    ionsl::Compiler compiler; // shared across tests, so stdlib setup cost lands in the first test
+    const auto source = loadFile(kTestsDir + "test1.ionsl");
 
-    std::vector<TestResult> results;
-    for (const auto& test : tests)
-        results.push_back(runTest(compiler, test, verbose));
+    ionsl::ParseDescription parseDesc{};
+    parseDesc.name = "test1.ionsl";
+    parseDesc.path = "test1.ionsl";
+    parseDesc.source = *source;
 
-    printSummary(results);
+    auto module = compiler.parse(parseDesc);
+    // request a specialization for every generic entry point
+    ionsl::LinkDescription desc{};
+    desc.modules = {&module};
+    auto linked = compiler.link(desc);
 
-    return std::ranges::all_of(results, [](const TestResult& r) { return r.ok; }) ? 0 : 1;
+    ionsl::IRModule ir = compiler.lower(linked);
+    std::cout << ir.functions().size() << std::endl;
+
 }

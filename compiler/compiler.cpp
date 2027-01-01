@@ -4,6 +4,7 @@
 #include <fstream>
 
 #include "extractor/extractor.h"
+#include "ir/lowerer.h"
 #include "lexer/lexer.h"
 #include "parser/parser.h"
 #include "reflection/reflector.h"
@@ -93,6 +94,11 @@ namespace ionsl
     Module Compiler::extract(const Module &module, const std::vector<DeclId> &entryPoints)
     {
         return Extractor(module, *this, entryPoints).extract();
+    }
+
+    IRModule Compiler::lower(const Module &module)
+    {
+        return Lowerer().lower(module);
     }
 
     refl::ReflectionData Compiler::reflect(const Module &module)

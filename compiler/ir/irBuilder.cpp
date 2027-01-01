@@ -42,7 +42,8 @@ namespace ionsl
                 m_insertBlock = &block;
         }
 
-        m_insertBlock = nullptr;
+        if (m_insertBlock->id != id)
+            m_insertBlock = nullptr; // TODO error
     }
 
     IRBlock & IRBuilder::currentBlock()
@@ -125,5 +126,10 @@ namespace ionsl
         param.type = type;
         param.id = m_module.nextId<PlaceId>();
         return param;
+    }
+
+    IRModule IRBuilder::module() const
+    {
+        return m_module;
     }
 }

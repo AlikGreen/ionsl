@@ -7,6 +7,7 @@
 #include "ast/typeSystem.h"
 #include "codegen/codeGenerator.h"
 #include "common/descriptions.h"
+#include "ir/irModule.h"
 #include "reflection/reflection.h"
 
 namespace ionsl
@@ -32,6 +33,7 @@ public:
     Module parse(const ParseDescription& desc);
     Module link(const LinkDescription& desc);
     Module extract(const Module& module, const std::vector<DeclId> &entryPoints = {});
+    IRModule lower(const Module& module);
     refl::ReflectionData reflect(const Module& module);
 
     template<typename T>

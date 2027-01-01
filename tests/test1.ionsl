@@ -1,20 +1,20 @@
 struct VertexInput
 {
-    position : vec3f,
-    normal   : vec3f,
-    uv       : vec2f,
+    position : vec3f;
+    normal   : vec3f;
+    uv       : vec2f;
 }
 
 struct VertexOutput
 {
-    [[sv_position]] position : vec4f,
-    normal   : vec3f,
-    uv       : vec2f,
+    [[sv_position]] position : vec4f;
+    normal   : vec3f;
+    uv       : vec2f;
 }
 
 struct CameraData
 {
-    viewProj : mat4f,
+    viewProj : mat4f;
 }
 
 [[shader("vertex")]]

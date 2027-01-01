@@ -26,6 +26,8 @@ namespace ionsl
         PlaceId addVariable(SymbolId name, TypeId type);
 
         IRParameter createParameter(SymbolId name, TypeId type);
+
+        IRModule module() const;
     private:
         IRModule m_module;
 
