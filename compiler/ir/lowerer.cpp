@@ -49,7 +49,9 @@ namespace ionsl
 
     PlaceId Lowerer::lowerValueDecl(const ValueDecl &decl)
     {
-        return m_builder.addVariable(decl.name, decl.type->resolvedType);
+        const PlaceId place = m_builder.addVariable(decl.name, decl.type->resolvedType);
+        m_scopeStack.back().variables[decl.name] = place;
+        return place;
     }
 
 
@@ -142,10 +144,16 @@ namespace ionsl
     void Lowerer::lowerWhileStmt(const WhileStmt &stmt)
     {
         BlockId exitBlock = m_builder.createBlock();
-
+        BlockId continueBlock = m_builder.createBlock();
         BlockId bodyBlock = m_builder.createBlock();
+
+        const LoopCtx ctx{ continueBlock, exitBlock };
+        m_loopStack.push_back(ctx);
+
         m_builder.setInsertBlock(bodyBlock);
         lowerBlockStmt(*stmt.body);
+
+        m_loopStack.pop_back();
 
         // todo deal with continues and breaks
         if (!m_builder.currentBlock().terminator)
@@ -154,14 +162,13 @@ namespace ionsl
         }
 
 
-        BlockId continueBlock = m_builder.createBlock();
         m_builder.setInsertBlock(continueBlock);
         ValueId condition = lowerExpr(*stmt.condition);
         m_builder.currentBlock().terminator = IRConditionalBranch{ condition, bodyBlock, exitBlock };
 
         IRLoopInfo info;
         info.continueBlock = continueBlock;
-        info.mergeBlock = exitBlock;
+        info.exitBlock = exitBlock;
 
         m_builder.setInsertBlock(exitBlock);
     }
@@ -173,6 +180,7 @@ namespace ionsl
         BlockId conditionBlock = m_builder.createBlock();
         BlockId continueBlock = m_builder.createBlock(); // increment
         BlockId bodyBlock = m_builder.createBlock();
+
 
         m_builder.setInsertBlock(initBlock);
         lowerStmt(*stmt.init);
@@ -186,8 +194,13 @@ namespace ionsl
         lowerExpr(*stmt.increment);
         m_builder.currentBlock().terminator = IRBranch{ conditionBlock };
 
+        const LoopCtx ctx{ continueBlock, exitBlock };
+        m_loopStack.push_back(ctx);
+
         m_builder.setInsertBlock(bodyBlock);
         lowerBlockStmt(*stmt.body);
+
+        m_loopStack.pop_back();
 
         // TODO deal with continues and breaks
         if (!m_builder.currentBlock().terminator)
@@ -199,7 +212,7 @@ namespace ionsl
         // TODO do something with this
         IRLoopInfo info;
         info.continueBlock = continueBlock;
-        info.mergeBlock = exitBlock;
+        info.exitBlock = exitBlock;
 
         m_builder.setInsertBlock(exitBlock);
     }
@@ -207,17 +220,18 @@ namespace ionsl
     void Lowerer::lowerContinueStmt()
     {
         // TODO use look contexts/scopes to get continue block
-        m_builder.currentBlock().terminator = IRBranch{ continueBlock };
+        m_builder.currentBlock().terminator = IRBranch{ m_loopStack.back().continueBlock };
     }
 
     void Lowerer::lowerBreakStmt()
     {
         // TODO use look contexts/scopes to get exit block
-        m_builder.currentBlock().terminator = IRBranch{ exitBlock };
+        m_builder.currentBlock().terminator = IRBranch{ m_loopStack.back().exitBlock };
     }
 
     void Lowerer::lowerBlockStmt(const BlockStmt &stmt)
     {
+        m_scopeStack.emplace_back();
         for (const auto* statement : stmt.statements)
         {
            lowerStmt(*statement);
@@ -225,6 +239,7 @@ namespace ionsl
             if (m_builder.currentBlock().terminator)
                 return; // already terminated
         }
+        m_scopeStack.pop_back();
     }
 
     ValueId Lowerer::lowerExpr(const Expression &expr)
@@ -358,6 +373,17 @@ namespace ionsl
         if (const auto valDecl = decl->as<ValueDecl>())
         {
             return findVar(valDecl->name);
+        }
+
+        return PlaceId::Error;
+    }
+
+    PlaceId Lowerer::findVar(const SymbolId name) const
+    {
+        for (const auto& scope : m_scopeStack)
+        {
+            if (const auto it = scope.variables.find(name); it != scope.variables.end())
+                return it->second;
         }
 
         return PlaceId::Error;

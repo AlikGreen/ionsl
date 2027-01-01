@@ -8,7 +8,7 @@ namespace ionsl
     struct IRLoopInfo
     {
         BlockId continueBlock; // conditional check
-        BlockId mergeBlock;
+        BlockId exitBlock;
     };
 
     struct IRSelectionInfo

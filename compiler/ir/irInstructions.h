@@ -109,7 +109,6 @@ namespace ionsl
         IRCall,
         IRAtomic,
         IRCast,
-        IRVariable,
         IRBranch,
         IRConditionalBranch>;
 

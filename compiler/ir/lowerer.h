@@ -6,6 +6,17 @@
 
 namespace ionsl
 {
+    struct LoopCtx
+    {
+        BlockId continueBlock;
+        BlockId exitBlock;
+    };
+
+    struct ScopeCtx
+    {
+        std::unordered_map<SymbolId, PlaceId> variables;
+    };
+
     class Lowerer
     {
     public:
@@ -13,6 +24,8 @@ namespace ionsl
     private:
         DeclTable m_decls;
         std::unordered_map<DeclId, FunctionId> m_functions;
+        std::vector<LoopCtx> m_loopStack;
+        std::vector<ScopeCtx> m_scopeStack;
         IRBuilder m_builder;
 
         void lowerDecl(const Declaration& decl);
@@ -40,5 +53,7 @@ namespace ionsl
 
         PlaceId lowerPlace(const Expression& expr);
         PlaceId lowerIdentifierPlace(const IdentifierExpr& expr);
+
+        PlaceId findVar(SymbolId name) const;
     };
 }

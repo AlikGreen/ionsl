@@ -108,13 +108,13 @@ namespace ionsl
         return load.result;
     }
 
-    PlaceId IRBuilder::addVariable(SymbolId name, TypeId type)
+    PlaceId IRBuilder::addVariable(const SymbolId name, const TypeId type)
     {
         IRVariable var{};
         var.id = m_module.nextId<PlaceId>();
-        var.name = name;
+        var.name = name; // TODO maybe change name if already taken
         var.type = type;
-        addInstruction(var);
+        m_currentFunction->variables.push_back(var);
         return var.id;
     }
 

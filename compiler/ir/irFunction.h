@@ -31,5 +31,7 @@ namespace ionsl
 
         BlockId entry;
         std::vector<IRBlock> blocks;
+        std::vector<IRVariable> variables;
+
     };
 }
